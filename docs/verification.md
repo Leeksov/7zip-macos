@@ -7,7 +7,7 @@ Build with `./build.sh` first. The tests use the executable bundled in the app. 
 | Command | Coverage | Local result on Apple Silicon |
 | --- | --- | --- |
 | `./Tests/test.sh` | Compression settings, Unicode names, encryption, overwrite rules, volumes, checksums, damaged input, archive updates and cancellation | 98 passed |
-| `./Tests/actions.sh` | File manager operations, hidden files, multi-folder selections, digest values, file URL pasteboards navigation failures, drag promises, conflicts and transfers | 34 passed |
+| `./Tests/actions.sh` | File manager operations, hidden files, multi-folder selections, digest values, file URL pasteboards navigation failures, drag promises, conflicts and transfers | 36 passed |
 | `./Tests/Finder.sh` | Finder Sync menu construction and selectors, URL routing, cascaded and flat menus, format selection and email attachments | 31 routes, 200 suffixes |
 | `./Tests/Overwrite.sh` | Plain ZIP, AES ZIP and both 7z header modes with single-character passwords, skip, replace, rename, pause and cancellation | 32 passed |
 | `./Tests/Editor.sh` | Text encodings, save conflicts, paging, byte boundaries and hex view | Passed |
@@ -17,7 +17,7 @@ Build with `./build.sh` first. The tests use the executable bundled in the app. 
 
 The suites overlap. The menu test creates a real AppKit menu with an injected selection and delivery callback. It invokes the selectors and checks their requests. Separate tests exercise the host and the bundled engine. In test builds, email composition is disabled and the generated attachments are inspected instead. The tests do not send mail, change default applications or drive the Finder desktop.
 
-A separate local integration check registered the app, verified that Finder connected to the extension, opened a ZIP through the URL handler and called **Extract Here** through macOS Services. The extracted bytes matched the original. The placement and visibility of the contextual submenu in a live right-click session were not visually verified.
+A separate local integration check registered the app, verified that Finder connected to the extension, opened a ZIP through the URL handler and called **Extract Here** through macOS Services. The extracted bytes matched the original. The service operates on the supplied file paths without enumerating their containing folders. macOS can still request access to a protected source or destination. The placement and visibility of the contextual submenu in a live right-click session were not visually verified.
 
 The scroll benchmark measures changes to the clip view position. One 2.60-second measurement on ProMotion gave an 8.35 ms median and a 10.02 ms 95th percentile between updates. Actual frame presentation depends on the compositor, display, power settings and workload. Native trackpad momentum remains under AppKit control. The wheel display link stops at rest and respects Reduce Motion.
 

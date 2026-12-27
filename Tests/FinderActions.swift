@@ -214,6 +214,22 @@ private final class Actions {
         throw ActionFailure(reason: "Existing file was replaced")
       } catch CocoaError.fileWriteFileExists {}
     }
+    test("Extract Here leaves the open archive and its selection intact") { p in
+      try fixture("first.zip", "one.txt", content)
+      try fixture("second.zip", "two.txt", other)
+      try invoke(p, "open", ["first.zip"])
+      p.selection = ["one.txt"]
+      try invoke(p, "here", ["second.zip"])
+      try compare("two.txt", other)
+      try check(
+        p.archive == path("first.zip") && p.selection == ["one.txt"],
+        "Service replaced the active archive")
+    }
+    test("Finder selection does not enumerate unrelated siblings") { p in
+      try write(content, "unrelated.txt")
+      try invoke(p, "add", [filename], .add)
+      try check(p.rows.map(\.id) == [path(filename)], "Listed the parent folder")
+    }
     test("open archive") { p in
       try fixture("test.zip", "nested/" + filename, content)
       try invoke(p, "open", ["test.zip"])

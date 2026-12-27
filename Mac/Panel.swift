@@ -96,6 +96,7 @@ final class Panel: ObservableObject {
   }
   private var byID = [String: Int]()
   private var readToken = UUID()
+  private var finderSelection = false
   private var directoryEvents: DispatchSourceFileSystemObject?
   private var pendingReload: DispatchWorkItem?
   @Published var autoRefresh = UserDefaults.standard.bool(forKey: "autoRefresh") {
@@ -150,7 +151,7 @@ final class Panel: ObservableObject {
     directoryEvents?.cancel()
     pendingReload?.cancel()
     directoryEvents = nil
-    guard autoRefresh, !inside else { return }
+    guard autoRefresh, !inside, !finderSelection else { return }
     let fd = Darwin.open(directory, O_EVTONLY | O_CLOEXEC)
     guard fd >= 0 else { return }
     let events = DispatchSource.makeFileSystemObjectSource(
@@ -264,6 +265,35 @@ final class Panel: ObservableObject {
     history.insert(address, at: 0)
     history = Array(history.prefix(24))
   }
+  func presentFinderSelection(_ paths: [String]) {
+    guard let first = paths.first else { return }
+    readToken = UUID()
+    loading = false
+    finderSelection = true
+    flat = false
+    directory = parent(first)
+    archive = ""
+    archiveType = nil
+    duplicatePaths = false
+    password = ""
+    items = []
+    prefix = ""
+    stack = []
+    watchDirectory()
+    var ids = Set<String>()
+    let inputs = paths.filter { ids.insert($0).inserted }
+    let list = inputs.map { path -> Entry in
+      let file = url(path)
+      let props = try? file.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey])
+      return Entry(
+        id: path, name: parent(path) == directory ? file.lastPathComponent : path,
+        folder: props?.isDirectory == true, size: Int64(props?.fileSize ?? 0), packed: -1,
+        modified: "", attributes: "", crc: "")
+    }
+    apply(list)
+    selection = ids
+  }
+
   func navigate(_ path: String, synchronous: Bool = false, preserve: Set<String> = []) {
     guard !busy, sheet == nil else { return }
     let p = (path as NSString).expandingTildeInPath
@@ -283,6 +313,7 @@ final class Panel: ObservableObject {
         loading = false
         switch result {
         case .success(let list):
+          finderSelection = false
           directory = full
           archiveType = nil
           duplicatePaths = false
@@ -453,6 +484,7 @@ final class Panel: ObservableObject {
           duplicatePaths = parsed.duplicates
           archiveType = chosen
           directory = parent(file)
+          finderSelection = false
           archive = file
           password = pw
           watchDirectory()
@@ -467,7 +499,12 @@ final class Panel: ObservableObject {
     if inside { load(archive, prefix) } else { navigate(directory) }
   }
   func changed() {
-    refresh()
+    if finderSelection {
+      let remaining = rows.map(\.id).filter { fm.fileExists(atPath: $0) }
+      if remaining.isEmpty { apply([]) } else { presentFinderSelection(remaining) }
+    } else {
+      refresh()
+    }
     refreshOther?()
   }
   func up() {
@@ -567,7 +604,7 @@ final class Panel: ObservableObject {
     func next(_ remaining: ArraySlice<String>) {
       guard let file = remaining.first else {
         refreshOther?()
-        if !inside { refresh() }
+        if !inside && !finderSelection { refresh() }
         return
       }
       run(

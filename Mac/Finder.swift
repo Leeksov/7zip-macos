@@ -172,10 +172,13 @@ extension Panel {
 
   func extractHere(_ paths: ArraySlice<String>) {
     guard let first = paths.first else {
-      changed()
+      if !inside { changed() }
       return
     }
-    run(["x", "-aou", "-spd", "-bsp1", "-o" + parent(first), "--", first]) { [self] _, _ in
+    run(
+      ["x", "-aou", "-spd", "-bsp1", "-o" + parent(first), "--", first],
+      cwd: fm.temporaryDirectory.path
+    ) { [self] _, _ in
       extractHere(paths.dropFirst())
     }
   }
@@ -304,15 +307,14 @@ extension Panel {
       verifyChecksums(action.paths[...])
       return
     }
-    flat = false
-    navigate(parent(first), synchronous: true)
-    guard directory == parent(first), !inside else { return }
-    selection = Set(action.paths)
+    // Finder may grant access to specific files without granting directory
+    // enumeration. Work directly from the selection, including mixed folders.
     switch action.action {
     case "mail", "mail-7z", "mail-zip":
       prepareMail(action.paths, format: action.action)
       return
     case "add":
+      presentFinderSelection(action.paths)
       add(action.paths)
       return
     case "zip", "7z":
@@ -329,17 +331,7 @@ extension Panel {
       return
     default: break
     }
-    // Finder searches can return files from multiple folders, including hidden files.
-    // Keep an explicit selection rather than silently dropping files outside this directory.
-    let known = Set(rows.map(\.id))
-    let extra = Set(action.paths).subtracting(known).sorted().map { path -> Entry in
-      let name = parent(path) == directory ? url(path).lastPathComponent : path
-      let length = (try? url(path).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-      return Entry(
-        id: path, name: name, folder: false, size: Int64(length), packed: -1, modified: "",
-        attributes: "", crc: "")
-    }
-    if !extra.isEmpty { rows.append(contentsOf: extra) }
+    presentFinderSelection(action.paths)
     switch action.action {
     case "extract": sheet = .extract
     case "test": test()
