@@ -13,6 +13,14 @@ These views were rendered by the native macOS app components using sample paths 
 ![Add to archive](images/add.png)
 ![Extract](images/extract.png)
 
+## Self-extracting archives
+
+![Add dialog with the built-in Windows module selected](images/sfx.png)
+
+## Benchmark
+
+![Two completed passes, CPU frequency and performance ratings](images/benchmark.png)
+
 ## File operations
 
 | Copy to a folder or filename | Archive entry properties |

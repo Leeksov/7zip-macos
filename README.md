@@ -9,7 +9,7 @@
 ![Architecture](https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-Universal-007aff)
 ![Engine](https://img.shields.io/badge/7--Zip-26.06-168347)
 
-[**Download the preview**](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.3) · [Build from source](#build-from-source) · [Screenshots](docs/gallery.md) · [Windows comparison](docs/parity.md) · [Tests and limitations](docs/verification.md)
+[**Download the preview**](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.4) · [Build from source](#build-from-source) · [Screenshots](docs/gallery.md) · [Windows comparison](docs/parity.md) · [Tests and limitations](docs/verification.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -20,13 +20,17 @@
 
 This is an independent port of the [7-Zip](https://www.7-zip.org/) file manager. The app bundles its own universal `7zz` executable. No Homebrew installation or background server is required.
 
-## New in Preview 3
+## New in Preview 4
 
-Browse folders with path completion and restore your panels at launch. Compare archive members side by side or calculate their checksums without a manual extraction step. New archive columns show the codec, block number, host system and encryption status when available. Choose UTC or local time with up to nine fractional digits.
+**Create a Windows self-extracting archive.** Select your files, click **Add**, choose **7z** and check **Create SFX archive**. The app supplies the original 7-Zip 26.06 module automatically and changes the destination to `.exe`. For a multipart archive, keep the launcher and every `.7z.001`, `.7z.002` and subsequent part together. On macOS, open the first volume.
 
-Copy files through the macOS clipboard and edit portable `descript.ion` comments. Create unequal archive volumes, select Deflate or Deflate64 for 7z, and export SHA manifests. Review the most recent operation under **Tools → Last operation**.
+**Run the original LZMA benchmark.** Choose **Tools → Benchmark**. The app calls the same C++ benchmark entry point as the Windows dialog, with 29 dictionary choices from 256 KiB through 4 GiB. See live compression and decompression results, CPU usage, estimated memory, frequency measurements and total GIPS. The example below uses two real passes with a 384 KiB dictionary.
 
-[Read the Windows feature comparison](docs/parity.md) · [Release notes](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.3)
+<p align="center"><img width="690" src="docs/images/benchmark.png" alt="7-Zip LZMA benchmark with a 384 KiB dictionary, two CPU threads and two completed passes"></p>
+
+Folder drops work in every file view. Copy files from one open archive into a folder in another. Merge existing local folders, review file conflicts and recover unsaved edits before quitting.
+
+[Windows feature comparison](docs/parity.md) · [Release notes](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.4)
 
 ## Work with archives
 
@@ -43,7 +47,7 @@ Copy files through the macOS clipboard and edit portable `descript.ion` comments
 
 ## Install
 
-1. Download the [universal preview](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.3), unpack it and move **7-Zip.app** to Applications.
+1. Download the [universal preview](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.4), unpack it and move **7-Zip.app** to Applications.
 2. Launch the app. To enable contextual commands, use **Tools → Options → 7-Zip → Finder…** and enable the extension in macOS.
 3. Right-click a file in Finder. The **7-Zip** submenu depends on your selection and the options you enabled. Five commands are also registered as macOS Services.
 
@@ -95,4 +99,4 @@ Some keyboards require Fn for function keys. See [the gallery](docs/gallery.md) 
 
 ## Source and credits
 
-The original 7-Zip engine, artwork and language resources are by Igor Pavlov and the 7-Zip contributors. The engine is vendored at [upstream revision d3296e3](https://github.com/ip7z/7zip/tree/d3296e39e1f1f92c7b41c0c3848e65640428d42d). The port lives in [Mac](Mac) and [FinderExtension](FinderExtension). See the [license terms](DOC/License.txt), [LGPL](DOC/copying.txt), [unRAR restriction](DOC/unRarLicense.txt) and [translator credits](Mac/Languages/CREDITS.txt).
+The original 7-Zip engine, artwork and language resources are by Igor Pavlov and the 7-Zip contributors. The engine is based on [upstream revision d3296e3](https://github.com/ip7z/7zip/tree/d3296e39e1f1f92c7b41c0c3848e65640428d42d). The port lives in [Mac](Mac) and [FinderExtension](FinderExtension). The opt-in [benchmark bridge](CPP/7zip/UI/Console/BenchCon.cpp) leaves ordinary console runs unchanged. See [the Windows module notice](Mac/SFX/SFX-NOTICE.txt) for the origin and checksum of the bundled self-extractor. See the [license terms](DOC/License.txt), [LGPL](DOC/copying.txt), [unRAR restriction](DOC/unRarLicense.txt) and [translator credits](Mac/Languages/CREDITS.txt).
