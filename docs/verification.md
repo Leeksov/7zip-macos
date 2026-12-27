@@ -7,8 +7,12 @@ Build with `./build.sh` first. The tests use the executable bundled in the app. 
 | Command | Coverage | Local result on Apple Silicon |
 | --- | --- | --- |
 | `./Tests/test.sh` | Compression settings, Unicode names, encryption, overwrite rules, volumes, checksums, damaged input, archive updates and cancellation | 98 passed |
-| `./Tests/actions.sh` | File manager operations, hidden files, multi-folder selections, digest values, file URL pasteboards and navigation failures | 29 passed |
+| `./Tests/actions.sh` | File manager operations, hidden files, multi-folder selections, digest values, file URL pasteboards navigation failures, drag promises, conflicts and transfers | 34 passed |
 | `./Tests/Finder.sh` | Finder Sync menu construction and selectors, URL routing, cascaded and flat menus, format selection and email attachments | 31 routes, 200 suffixes |
+| `./Tests/Overwrite.sh` | Plain ZIP, AES ZIP and both 7z header modes with single-character passwords, skip, replace, rename, pause and cancellation | 32 passed |
+| `./Tests/Editor.sh` | Text encodings, save conflicts, paging, byte boundaries and hex view | Passed |
+| `./Tests/Volumes.sh` | Numbered and alphabetic suffixes, missing parts, existing outputs and rollover | Passed |
+| `./Tests/Listing.sh` | Metadata values, background sorting, selection and column visibility | Passed |
 | `./Tests/Refresh.sh` | Wheel interpolation, total distance and idle behavior with a visible 10,000-row list | 120.0 position updates/s on a 120 Hz display |
 
 The suites overlap. The menu test creates a real AppKit menu with an injected selection and delivery callback. It invokes the selectors and checks their requests. Separate tests exercise the host and the bundled engine. In test builds, email composition is disabled and the generated attachments are inspected instead. The tests do not send mail, change default applications or drive the Finder desktop.
@@ -23,14 +27,20 @@ Use `./Tests/test.sh --passwords` for the encrypted extraction subset or `./Test
 
 The bridge preflights selected records before extraction. This costs an additional pass over the compressed data. Direct in-archive replacements use a staged copy and require enough free space for both the new archive and the inputs. The app only replaces the original after testing the result. A file copy already in progress may finish before a cancellation takes effect.
 
+### Conflicts, transfer and recovery
+
+The extraction dialog defaults to asking before overwrite. Its answers are passed to the bundled 7-Zip console through a dedicated input channel. Detection depends on the console prompts in version 26.06. The automated checks answer prompts programmatically. Archive views with duplicate names and forced parser views are read-only to avoid updating ambiguous entries. The Move command asks for confirmation before removing entries from an archive.
+
+Alphabetic volumes can be combined from a first part such as `.aa` or `.aaa`. Missing intermediate parts are rejected. A missing final volume cannot always be inferred without an independent inventory. Passwords and destructive compression switches are excluded from saved dialog settings.
+
 ## Platform differences
 
 - The macOS interface follows the classic Windows file manager. Window buttons, application associations, file open panels, trash, sharing and Finder extension management use macOS APIs. The app registers as an alternate viewer for 200 suffixes. These are filename hints, not 200 distinct archive formats.
 - Finder controls where the extension appears. Settings can hide individual commands. Some commands only apply to a single file or to items in one folder. Writing via the extension's URL handler can require confirmation. Email actions prepare a draft in the configured mail client.
 - macOS does not provide the Windows registry, 32-bit Explorer integration, NTFS alternate stream handling or Zone.Identifier propagation through this port. Extended Attributes supports inspection and export of macOS metadata. File associations apply to the current user. Support for large memory pages depends on the platform and the engine.
 - Windows self-extracting archives require an original, trusted `7z.sfx` module chosen by the user. No Windows executable is bundled. Four SFX variants were created with the 26.06 module and verified as archives. The Windows executables were not launched.
-- RAR is read-only. Single-stream compressors accept one input file. ZIP creation accepts printable ASCII passwords, with a 99-character AES limit. Use 7z for Unicode passwords. The built-in text editor handles UTF-8 input up to 2 MiB. Larger and binary files have a paged hex viewer.
-- Additional local metadata columns are display-only. Directory child counts cover immediate children. The offline manual is written for this port. The language page measures the original catalogs. Port-specific strings can fall back to English, and some scripts need an appropriate font.
+- RAR is read-only. Single-stream compressors accept one input file. ZIP creation accepts printable ASCII passwords, with a 99-character AES limit. Use 7z for Unicode passwords. The built-in editor accepts text up to 16 MiB in UTF-8, UTF-16LE, UTF-16BE, Windows-1251 and Windows-1252. Larger files open read-only, with search limited to the current page. Binary files have a hex viewer.
+- Sorting counts immediate children in local directories. Dragging out of an archive uses macOS file promises in Details view. The tests verify exported contents without simulating a drag in Finder. Symbolic links are excluded from this export path. The offline manual is written for this port. The language page measures the original catalogs. Port-specific strings can fall back to English, and some scripts need an appropriate font.
 - Both executable architectures were built and checked. Runtime tests were performed on Apple Silicon. The preview has not been tested on every macOS version, every archive variant, or every Windows interaction.
 
 ## Development

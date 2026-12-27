@@ -9,7 +9,7 @@
 ![Architecture](https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-Universal-007aff)
 ![Engine](https://img.shields.io/badge/7--Zip-26.06-168347)
 
-[**Download the preview**](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.1) · [Build from source](#build-from-source) · [Screenshots](docs/gallery.md) · [Tests and limitations](docs/verification.md)
+[**Download the preview**](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.2) · [Build from source](#build-from-source) · [Screenshots](docs/gallery.md) · [Tests and limitations](docs/verification.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -19,6 +19,10 @@
 </div>
 
 This is an independent port of the [7-Zip](https://www.7-zip.org/) file manager. The app bundles its own universal `7zz` executable. No Homebrew installation or background server is required.
+
+## New in Preview 2
+
+Choose what happens when filenames collide, pause or resume a long archive job, and drag files or folders from the Details view to Finder. Copy and Move remember recent destinations. The editor supports five text encodings, search, line navigation and a hex viewer. [See the release notes](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.2).
 
 ## Work with archives
 
@@ -35,7 +39,7 @@ This is an independent port of the [7-Zip](https://www.7-zip.org/) file manager.
 
 ## Install
 
-1. Download the [universal preview](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.1), unpack it and move **7-Zip.app** to Applications.
+1. Download the [universal preview](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.2), unpack it and move **7-Zip.app** to Applications.
 2. Launch the app. To enable contextual commands, use **Tools → Options → 7-Zip → Finder…** and enable the extension in macOS.
 3. Right-click a file in Finder. The **7-Zip** submenu depends on your selection and the options you enabled. Five commands are also registered as macOS Services.
 

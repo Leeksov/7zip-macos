@@ -13,6 +13,12 @@ These views were rendered by the native macOS app components using sample paths 
 ![Add to archive](images/add.png)
 ![Extract](images/extract.png)
 
+## File operations
+
+| Copy to a folder or filename | Archive entry properties |
+| --- | --- |
+| ![Copy](images/transfer.png) | ![Properties](images/properties.png) |
+
 ## Options
 
 | System associations | Finder integration |
