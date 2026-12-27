@@ -21,6 +21,7 @@ struct IconListing: View {
   private var start: Int { showParent ? 0 : 1 }
   @FocusState private var focused: Bool
   @State private var ordered: [Entry] = []
+  @State private var orderedArchive = true
   @State private var cursor = -1
   @State private var anchor = -1
   @State private var order = ListingOrder()
@@ -156,6 +157,18 @@ struct IconListing: View {
     }
   }
 
+  private struct LocalFileDrag: ViewModifier {
+    let path: String?
+
+    @ViewBuilder func body(content: Content) -> some View {
+      if let path, path.hasPrefix("/") {
+        content.onDrag { NSItemProvider(object: NSURL(fileURLWithPath: path)) }
+      } else {
+        content
+      }
+    }
+  }
+
   private func cell(_ i: Int) -> some View {
     let entry = ordered.indices.contains(i - 1) ? ordered[i - 1] : nil
     let name = entry?.name ?? ".."
@@ -185,6 +198,7 @@ struct IconListing: View {
     }
     .simultaneousGesture(TapGesture(count: 2).onEnded { if !singleClick { enter(i) } })
     .help(name)
+    .modifier(LocalFileDrag(path: archive || orderedArchive ? nil : entry?.id))
     .id(i)
   }
 
@@ -216,6 +230,8 @@ struct IconListing: View {
         }
         .task(id: Request(rows: rows, order: order, archive: archive)) {
           let current = rows
+          if orderedArchive != archive { ordered = [] }
+          orderedArchive = archive
           let sort = ListingOrder(
             key: ListingOrder.property(order.key, archive: archive), ascending: order.ascending)
           if archive || metadataCache?.source != current { metadataCache = nil }

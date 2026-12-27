@@ -134,6 +134,86 @@ private final class Actions {
       try wait(p, .editor)
       try check(p.archive == path("one.zip"), "Edited archive changed during incoming open")
     }
+    test("Overwrite callbacks work through Panel.extract on the main thread") { p in
+      try fixture("test.zip", "conflict.txt", content)
+      try write(other, "out/conflict.txt")
+      try invoke(p, "open", ["test.zip"])
+      var prompts = 0
+      p.overwriteResponse = { question in
+        precondition(Thread.isMainThread && question.contains("conflict.txt"))
+        prompts += 1
+        return prompts == 1 ? "n" : "y"
+      }
+      p.extract(path("out"), ["x", "-ask"], "")
+      try wait(p)
+      try compare("out/conflict.txt", other)
+      p.extract(path("out"), ["x", "-ask"], "")
+      try wait(p)
+      try compare("out/conflict.txt", content)
+      try check(prompts == 2, "Unexpected number of overwrite prompts")
+    }
+    test("Flat view renaming keeps nested directories and duplicate names are detected") { p in
+      try fixture("original.zip", "inside/sub/before.txt", content)
+      p.flat = true
+      try invoke(p, "open", ["original.zip"])
+      let member = p.rows.first!.id
+      let newName = Panel.renamedMember(member, to: "after.txt")
+      try check(newName == "inside/sub/after.txt", "Lost nested directory")
+      p.run(["rn", "-spd", "--", p.archive, member, newName]) { _, _ in p.refresh() }
+      try wait(p)
+      try check(p.items.map(\.id) == [newName], "Wrong archived path after rename")
+      let duplicates = Entry.listing("Path = file\nSize = 1\n\nPath = file\nSize = 2\n")
+      try check(duplicates.duplicates, "Missing ambiguous record warning")
+    }
+    test("Copy to an exact path, replace, auto-rename and move to a directory") { p in
+      p.navigate(root.path, synchronous: true)
+      try write(other, "old.txt")
+      p.overwriteResponse = { _ in "y" }
+      p.selection = [path(filename)]
+      p.transferFiles(to: path("old.txt"), move: false)
+      try wait(p)
+      try compare("old.txt", content)
+      p.overwriteResponse = { _ in "u" }
+      p.selection = [path(filename)]
+      p.transferFiles(to: path("old.txt"), move: false)
+      try wait(p)
+      try compare("old_1.txt", content)
+      p.selection = [path(filename)]
+      p.transferFiles(to: path("new") + "/", move: true)
+      try wait(p)
+      try compare("new/" + filename, content)
+      try check(!fm.fileExists(atPath: path(filename)), "Move left a duplicate")
+    }
+    test("Refuse to replace a file with itself") { p in
+      p.navigate(root.path, synchronous: true)
+      p.overwriteResponse = { _ in "y" }
+      p.selection = [path(filename)]
+      p.transferFiles(to: path(filename), move: false)
+      try wait(p, .report)
+      try compare(filename, content)
+    }
+    test("Drag an archive file or folder to Finder after leaving the archive") { p in
+      try fixture("test.zip", "inner/entry.txt", content)
+      try invoke(p, "open", ["test.zip"])
+      guard let root = p.rows.first, let first = p.items.first,
+        let folder = ArchivePromise(panel: p, member: root),
+        let file = ArchivePromise(panel: p, member: first)
+      else {
+        throw ActionFailure(reason: "No promise")
+      }
+      let provider = file.provider()
+      try check(provider.delegate != nil && file.name == "entry.txt", "Invalid file promise")
+      p.up()
+      try wait(p)
+      try file.deliver(to: url(path("exported.txt")))
+      try compare("exported.txt", content)
+      try folder.deliver(to: url(path("exported-folder")))
+      try compare("exported-folder/entry.txt", content)
+      do {
+        try file.deliver(to: url(path("exported.txt")))
+        throw ActionFailure(reason: "Existing file was replaced")
+      } catch CocoaError.fileWriteFileExists {}
+    }
     test("open archive") { p in
       try fixture("test.zip", "nested/" + filename, content)
       try invoke(p, "open", ["test.zip"])

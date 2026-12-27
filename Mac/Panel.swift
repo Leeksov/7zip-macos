@@ -64,11 +64,16 @@ struct Entry: Identifiable, Hashable {
       let attr =
         (folder ? "D" : "") + (v?.isHidden == true ? "H" : "") + (v?.isWritable == false ? "R" : "")
         + (v?.isSymbolicLink == true ? "L" : "")
+      // FileManager can resolve /var to /private/var during enumeration. Keep
+      // row IDs relative to the path used by Finder and by the address field.
+      let name =
+        flat
+        ? file.pathComponents.suffix(max(1, enumerator.level)).joined(separator: "/")
+        : file.lastPathComponent
       result.append(
         Entry(
-          id: file.path,
-          name: flat
-            ? String(file.path.dropFirst(dir == "/" ? 1 : dir.count + 1)) : file.lastPathComponent,
+          id: (dir == "/" ? "/" : dir + "/") + name,
+          name: name,
           folder: folder, size: folder ? -1 : Int64(v?.fileSize ?? 0), packed: -1,
           modified: v?.contentModificationDate.map(date.string) ?? "", attributes: attr, crc: ""))
     }

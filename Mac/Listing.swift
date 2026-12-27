@@ -210,6 +210,7 @@ struct Listing: NSViewRepresentable {
   let up: () -> Void
   let remove: () -> Void
   let activate: () -> Void
+  var promise: ((Entry) -> NSPasteboardWriting?)? = nil
 
   @AppStorage("showParent") private var showParent = true
   @AppStorage("realIcons") private var realIcons = true
@@ -699,8 +700,11 @@ struct Listing: NSViewRepresentable {
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int)
       -> NSPasteboardWriting?
     {
-      guard !owner.archive, items.indices.contains(row - offset) else { return nil }
-      return NSURL(fileURLWithPath: items[row - offset].id)
+      guard items.indices.contains(row - offset) else { return nil }
+      let entry = items[row - offset]
+      // An archive member is never a host path. Its writer supplies the file on drop.
+      if owner.archive { return owner.promise?(entry) }
+      return NSURL(fileURLWithPath: entry.id)
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {

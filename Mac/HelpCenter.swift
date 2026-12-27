@@ -140,7 +140,7 @@ private struct HelpTopic: Identifiable {
 
       Full paths preserves the folder hierarchy. Without paths places all members in one folder. Two different folders may contain files with the same name.
 
-      Auto rename gives a conflicting incoming file a new name. Skip leaves the existing copy untouched. Overwrite replaces it. Use a new folder when you are unsure.
+      Ask before overwrite prompts you for each conflict. You can apply your choice to the remaining files or cancel extraction. Auto rename gives a conflicting incoming file a new name. Skip leaves the existing copy untouched. Overwrite replaces it. Use a new folder when you are unsure.
       """, keywords: ["Unpack", "Overwrite", "Auto rename", "Path mode"],
       related: ["passwords", "test"]),
     .init(
@@ -148,7 +148,7 @@ private struct HelpTopic: Identifiable {
       """
       Open the archive and navigate to the correct folder. Add files there or choose File → Replace file to use the contents of another file under the selected member's current name.
 
-      Press F3 to view a file or F4 to edit a small UTF-8 text file. The built-in editor shows larger and binary files as hexadecimal data. Saving an archived file starts an archive update.
+      Press F3 to view a file or F4 to edit up to 16 MiB of text. Choose UTF-8, UTF-16, Windows-1251 or Windows-1252. Larger files open in read-only pages. You can switch to a hexadecimal view. Saving an archived file starts an archive update.
 
       After changing an archive inside another archive, go up one level and confirm whether to update the parent. Allow space for a temporary copy and wait for the update to finish.
       """, keywords: ["Nested archives", "Replace file", "View file"], related: ["test"]),
@@ -164,12 +164,12 @@ private struct HelpTopic: Identifiable {
       """
       To create a multi-volume archive, set a volume size in Add to archive. For example, 100M limits each part to 100 MiB. Keep every numbered part together and open the .001 file first.
 
-      To split an ordinary file without archiving it, choose File → Split file. Select the first numbered part and use Combine files to reconstruct the file. Check the result before deleting the parts.
+      To split an ordinary file without archiving it, choose File → Split file. Select the first part and use Combine files to reconstruct the file. The app recognizes both numbered parts and alphabetic sequences such as .aa and .aaa. Check the result before deleting the parts.
       """, keywords: ["Volumes", ".001", "Multi-volume"]),
     .init(
       "finder", "Finder integration", fileManager,
       """
-      In Finder, select files, open the shortcut menu and look for 7-Zip. Extract Here uses the archive's containing folder. Extract to a folder keeps the output together. The app may ask you to confirm operations that write files.
+      In Finder, select files, open the shortcut menu and look for 7-Zip. Extract Here uses the archive's containing folder. Extract to a folder keeps the output together. The app may ask you to confirm operations that write files. You can also drag files or folders from the Details view of an archive to Finder. Dragging does not replace existing files.
 
       If the menu is missing, launch this copy of 7-Zip and check that its Finder extension is enabled in macOS System Settings. You can also use Finder's Services menu.
       """, keywords: ["Context menu", "Services", "Extension"]),

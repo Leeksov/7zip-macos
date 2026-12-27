@@ -264,7 +264,8 @@ struct Pane: View {
         if p.viewMode == 4 {
           Listing(
             rows: p.rows, selection: $p.selection, archive: p.inside, open: { p.open($0) },
-            up: p.up, remove: p.remove, activate: activate)
+            up: p.up, remove: p.remove, activate: activate,
+            promise: { ArchivePromise(panel: p, member: $0)?.provider() })
         } else {
           IconListing(
             rows: p.rows, selection: $p.selection, mode: p.viewMode, open: { p.open($0) }, up: p.up,
