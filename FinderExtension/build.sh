@@ -10,7 +10,7 @@ plutil -lint "$source/Info.plist" "$source/Finder.entitlements"
 cp -X "$source/Info.plist" "$extension/Contents/"
 for arch in arm64 x86_64; do
     xcrun swiftc -target "$arch-apple-macos14.0" -swift-version 5 -parse-as-library \
-        -application-extension -O -module-name SevenZipFinder "$source/FinderSync.swift" \
+        -application-extension -O -module-name SevenZipFinder "$source/FinderSync.swift" "$source/../Mac/ArchiveNaming.swift" \
         -Xlinker -e -Xlinker _NSExtensionMain -lextension -o "$tmp/$arch"
 done
 xcrun lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$extension/Contents/MacOS/SevenZipFinder"

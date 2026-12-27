@@ -84,6 +84,14 @@ struct SelectionCommands: View {
   }
   var body: some View {
     Menu(tr("Edit")) {
+      Button(tr("Cut") + "\t⌘X") { panel.copySelection(cut: true) }.disabled(
+        panel.inside || panel.selection.isEmpty)
+      Button(tr("Copy") + "\t⌘C") { panel.copySelection(cut: false) }.disabled(
+        panel.selection.isEmpty)
+      Button(tr("Paste") + "\t⌘V") { panel.pasteSelection() }
+      Button(tr("Copy Names") + "\tCtrl+C") { panel.copyNames() }.disabled(panel.selection.isEmpty)
+      Button(tr("Copy Paths")) { panel.copyPaths() }.disabled(panel.selection.isEmpty)
+      Divider()
       Button(tr("Select All") + "\t⇧ Num +") { Self.perform(69, flags: .shift, panel: panel) }
       Button(tr("Deselect All") + "\t⇧ Num −") { Self.perform(78, flags: .shift, panel: panel) }
       Button(tr("Invert Selection") + "\tNum *") { Self.perform(67, flags: [], panel: panel) }
@@ -115,20 +123,32 @@ struct SortCommands: View {
         Text(tr("Folders")).tag("folders")
         Text(tr("Files")).tag("files")
       }
+      if archive {
+        ForEach(
+          ["Method", "Block", "Encrypted", "Created", "Accessed", "Host OS", "Offset", "Comment"],
+          id: \.self
+        ) { key in
+          Text(tr(key)).tag("archive." + key)
+        }
+      }
       Text(tr("Unsorted") + "\tCtrl+F7").tag("none")
     }.pickerStyle(.inline)
   }
 }
 
 struct TimeCommands: View {
+  @AppStorage("timeUTC") var utc = false
   @AppStorage("timeFormat") private var format = "second"
   var body: some View {
     Menu(Date().formatted(.iso8601.year().month().day())) {
+      Toggle("UTC", isOn: $utc)
+      Divider()
       Picker(tr("Time"), selection: $format) {
         Text("yyyy-MM-dd").tag("date")
         Text("yyyy-MM-dd HH:mm").tag("minute")
         Text("yyyy-MM-dd HH:mm:ss").tag("second")
-        Text("yyyy-MM-dd HH:mm:ss UTC").tag("utc")
+        Text("yyyy-MM-dd HH:mm:ss.0000000").tag("seven")
+        Text("yyyy-MM-dd HH:mm:ss.000000000").tag("nano")
       }.pickerStyle(.inline)
     }
   }

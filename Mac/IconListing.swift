@@ -106,6 +106,18 @@ struct IconListing: View {
         key: property, ascending: order.key == property ? !order.ascending : true)
       return .handled
     }
+    let insert = key.key.character.unicodeScalars.first?.value == 0xF727
+    if (insert || key.key == .space)
+      && key.modifiers.intersection([.command, .control, .option, .shift]).isEmpty
+    {
+      guard !ordered.isEmpty else { return .handled }
+      let current = cursor < 0 ? 1 : cursor
+      if current > 0 { choose(current, modifiers: .command) }
+      cursor = min(current + (insert ? 1 : 0), ordered.count)
+      anchor = cursor
+      proxy.scrollTo(cursor)
+      return .handled
+    }
     switch key.key {
     case .upArrow where key.modifiers.contains(.command): up()
     case .downArrow where key.modifiers.contains(.command): enter(cursor)
@@ -117,18 +129,26 @@ struct IconListing: View {
     case "*": selection = Set(ordered.map(\.id)).subtracting(selection)
     case "+" where key.modifiers.contains(.shift): selection = Set(ordered.map(\.id))
     case "-" where key.modifiers.contains(.shift): selection = []
-    case .upArrow, .downArrow, .leftArrow, .rightArrow, .home, .end:
+    case .upArrow, .downArrow, .leftArrow, .rightArrow, .home, .end, .pageUp, .pageDown:
       switch key.key {
       case .upArrow: i -= list ? 1 : stride
       case .downArrow: i += list ? 1 : stride
       case .leftArrow: i -= list ? stride : 1
       case .rightArrow: i += list ? stride : 1
+      case .pageUp: i -= stride * max(1, list ? 1 : 4)
+      case .pageDown: i += stride * max(1, list ? 1 : 4)
       case .home: i = start
       default: i = ordered.count
       }
       guard ordered.count >= start else { return .handled }
       i = min(max(i, start), ordered.count)
-      choose(i, modifiers: key.modifiers)
+      if alternativeSelection && !key.modifiers.contains(.shift) {
+        cursor = i
+        anchor = i
+      } else {
+        if key.modifiers.contains(.shift), anchor <= 0 { anchor = 1 }
+        choose(i, modifiers: key.modifiers)
+      }
       proxy.scrollTo(i)
     default: return .ignored
     }
@@ -197,6 +217,17 @@ struct IconListing: View {
       if singleClick && modifiers.isEmpty { enter(i) }
     }
     .simultaneousGesture(TapGesture(count: 2).onEnded { if !singleClick { enter(i) } })
+    .overlay(
+      Rectangle().strokeBorder(focused && cursor == i ? Color.accentColor : Color.clear)
+        .allowsHitTesting(false)
+    )
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: name))
+    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    .accessibilityAction {
+      choose(i)
+      enter(i)
+    }
     .help(name)
     .modifier(LocalFileDrag(path: archive || orderedArchive ? nil : entry?.id))
     .id(i)

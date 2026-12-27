@@ -86,7 +86,7 @@ private final class FileMetadata {
   }
 }
 
-private enum FileComparison {
+enum FileComparison {
   static func run(_ process: Process, paths: [String]) throws -> String {
     for path in paths {
       guard try fm.attributesOfItem(atPath: path)[.type] as? FileAttributeType == .typeRegular
@@ -225,6 +225,11 @@ extension Panel {
       guard chooser.runModal() == .OK, let second = chooser.url else { return }
       paths.append(second.path)
     }
+    guard paths.count == 2 else { return }
+    comparePaths(paths, window: window)
+  }
+
+  func comparePaths(_ paths: [String], window: NSWindow) {
     guard paths.count == 2 else { return }
     if ToolPreferences.open("diff", paths: paths) { return }
     let process = Process()

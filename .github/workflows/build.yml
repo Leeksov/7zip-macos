@@ -35,6 +35,17 @@ jobs:
           ./Tests/Editor.sh
           ./Tests/Volumes.sh
           ./Tests/Listing.sh
+      - name: Check archive members, pasteboard transfers and sidecar comments
+        run: |
+          ./Tests/Members.sh
+          ./Tests/Clipboard.sh
+          ./Tests/Sidecar.sh
+      - name: Check dialog switches, conflicts, progress and memory decisions
+        run: |
+          ./Tests/Dialog.sh
+          ./Tests/Prompts.sh
+          ./Tests/Progress.sh
+          ./Tests/Memory.sh
       - name: Verify the signed app and both architectures
         run: |
           codesign --verify --deep --strict ../7-Zip.app

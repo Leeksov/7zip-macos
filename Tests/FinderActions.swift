@@ -230,6 +230,47 @@ private final class Actions {
       try invoke(p, "add", [filename], .add)
       try check(p.rows.map(\.id) == [path(filename)], "Listed the parent folder")
     }
+    test("Archive columns and flat view preserve method, timestamp and CRC") { p in
+      try fixture("test.zip", "dir/sample", other)
+      try invoke(p, "open", ["test.zip"])
+      guard let item = p.items.first else { throw ActionFailure(reason: "Missing member") }
+      try check(
+        item.metadata["CRC"] == item.crc && item.metadata["Method"] != nil, "Lost codec fields")
+      p.flat = true
+      p.display("")
+      try check(p.rows.first?.metadata == item.metadata, "Flat view discarded archive fields")
+    }
+    test("Default extraction uses separate archive folders; logs survive refresh") { p in
+      try fixture("first.zip", "same.txt", content)
+      try fixture("second.zip", "same.txt", other)
+      try invoke(p, "extract", ["first.zip", "second.zip"], .extract)
+      try check(p.destination.hasSuffix("/*"), "Expected per-archive output folders")
+      p.extract(p.destination, ["x", "-aos"], "")
+      try wait(p)
+      try compare("first/same.txt", content)
+      try compare("second/same.txt", other)
+      try check(p.lastOperationLog.contains("Everything is Ok"), "No extraction log")
+    }
+    test("Panel preferences and history clear independently of saved passwords") { p in
+      let domain = "SevenZipTest." + UUID().uuidString
+      let store = UserDefaults(suiteName: domain)!
+      defer { store.removePersistentDomain(forName: domain) }
+      p.viewMode = 2
+      p.password = "do-not-store"
+      p.history = ["/", "/Applications"]
+      p.remember("left", store: store)
+      try check(
+        store.integer(forKey: "left.mode") == 2
+          && store.stringArray(forKey: "left.history") == p.history, "History mismatch")
+      try check(
+        !String(describing: store.persistentDomain(forName: domain)).contains(p.password),
+        "Password stored")
+      store.set(false, forKey: "restorePanels")
+      p.remember("left", store: store)
+      try check(
+        store.object(forKey: "left.history") == nil && store.object(forKey: "left.folder") == nil,
+        "History not cleared")
+    }
     test("open archive") { p in
       try fixture("test.zip", "nested/" + filename, content)
       try invoke(p, "open", ["test.zip"])
@@ -240,7 +281,7 @@ private final class Actions {
     for format in ["7z", "zip"] {
       test("quick add " + format) { p in
         try invoke(p, format, [filename])
-        try unpack(filename + "." + format)
+        try unpack((filename as NSString).deletingPathExtension + "." + format)
         try compare("out/" + filename, content)
       }
       test("quick add multiple " + format) { p in
@@ -360,7 +401,7 @@ private final class Actions {
       try write(other, "-star*.txt")
       try write(content, "-star2.txt")
       try invoke(p, "zip", ["-star*.txt"])
-      try unpack("-star*.txt.zip")
+      try unpack("-star*.zip")
       try compare("out/-star*.txt", other)
       try check(!fm.fileExists(atPath: path("out/-star2.txt")), "Wildcard expanded unexpectedly")
     }

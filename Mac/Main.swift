@@ -35,16 +35,19 @@ struct FileMenu: View {
           ["7z", "zip", "rar", "tar", "gzip", "bzip2", "xz", "wim", "iso", "dmg", "cab", "*", "#"],
           id: \.self
         ) { kind in
-          Button(kind) { if let e = p.selected.first { p.load(e.id, type: kind) } }
+          Button(kind) { if let e = p.selected.first { p.open(e, force: true, as: kind) } }
         }
-      }.disabled(p.inside || p.selection.count != 1 || p.selected.first?.folder == true)
-      Button(tr("Open Inside") + " *") { if let e = p.selected.first { p.load(e.id, type: "*") } }
-        .disabled(p.inside || p.selection.count != 1)
-      Button(tr("Open Inside") + " #") { if let e = p.selected.first { p.load(e.id, type: "#") } }
-        .disabled(p.inside || p.selection.count != 1)
-      Button(tr("Open Outside") + "\t⇧Enter") {
-        if let e = p.selected.first { NSWorkspace.shared.open(url(e.id)) }
-      }.disabled(p.inside)
+      }.disabled(p.selection.count != 1 || p.selected.first?.folder == true)
+      Button(tr("Open Inside") + " *") {
+        if let e = p.selected.first { p.open(e, force: true, as: "*") }
+      }
+      .disabled(p.selection.count != 1)
+      Button(tr("Open Inside") + " #") {
+        if let e = p.selected.first { p.open(e, force: true, as: "#") }
+      }
+      .disabled(p.selection.count != 1)
+      Button(tr("Open Outside") + "\t⇧Enter") { p.openOutside() }.disabled(
+        p.selection.count != 1 || (p.inside && p.selected.first?.folder == true))
       Button(tr("View File") + "\tF3") { p.editor(false) }.disabled(p.selection.count != 1)
       Button(tr("Edit File") + "\tF4") { p.editor(true) }.disabled(p.selection.count != 1)
       if p.inside {
@@ -69,10 +72,14 @@ struct FileMenu: View {
       Button(tr("Link…")) { p.createLink() }.disabled(p.inside || p.selection.count != 1)
       Button(tr("Extended Attributes…")) { p.attributes() }.disabled(
         p.inside || p.selection.count != 1)
-      Button(tr("Comment…") + "\tCtrl+Z") { p.comment() }.disabled(
+      Button(tr("Comment…") + "\tCtrl+Z") { p.sidecarComment() }.disabled(
         p.inside || p.selection.count != 1)
-      Button(tr("Diff…")) { p.compareFiles() }.disabled(
-        p.inside || !(1...2).contains(p.selection.count)
+      Button(tr("Finder Comment…")) { p.comment() }.disabled(
+        p.inside || p.selection.count != 1)
+      Button(tr("Diff…")) {
+        p.compareSelection(other: p.otherDirectory?() == nil ? nil : p.partner)
+      }.disabled(
+        !(1...2).contains(p.selection.count)
           || p.selected.contains(where: { $0.folder }))
       Button(tr("Properties") + "\t⌥Enter") { p.info() }
       Menu(tr("Calculate checksum")) {
@@ -83,11 +90,10 @@ struct FileMenu: View {
           ], id: \.self
         ) { method in
           Button(method) {
-            p.run(["h", "-scrc" + method, "-spd", "--"] + p.selected.map(\.id)) { s, _ in p.show(s)
-            }
+            p.hashSelection(method)
           }
         }
-      }.disabled(p.inside || p.selection.isEmpty)
+      }.disabled(p.selection.isEmpty)
       Divider()
       Button(tr("Create Folder") + "\tF7") { p.create("Create Folder") }
       Button(tr("Create File")) { p.create("Create File") }.keyboardShortcut("n")
@@ -100,6 +106,7 @@ struct Bar: View {
   @Binding var theme: Int
   @AppStorage("language") var language = "en"
 
+  @AppStorage("restorePanels") var restorePanels = true
   @AppStorage("big") var big = true
   @AppStorage("labels") var labels = true
   @AppStorage("arcBar") var arcBar = true
@@ -119,7 +126,9 @@ struct Bar: View {
   func perform(_ i: Int) {
     switch i {
     case 0: p.add()
-    case 1: if p.source.isEmpty { p.message(tr("Select an archive.")) } else { p.sheet = .extract }
+    case 1:
+      p.samePaneTransfer = false
+      if p.source.isEmpty { p.message(tr("Select an archive.")) } else { p.sheet = .extract }
     case 2: p.test()
     case 3: p.transfer(false)
     case 4: p.transfer(true)
@@ -166,6 +175,7 @@ struct Bar: View {
         Button(tr("Open Root Folder")) { p.navigate("/") }
         Button(tr("Up One Level")) { p.up() }
         Button(tr("Folders History") + "…\t⌥F12") { p.sheet = .foldersHistory }
+        Toggle(tr("Restore folders on launch"), isOn: $restorePanels)
         Toggle(tr("Auto Refresh"), isOn: $p.autoRefresh)
         Button(tr("Refresh")) { p.refresh() }.keyboardShortcut("r")
         Divider()
@@ -193,6 +203,8 @@ struct Bar: View {
               UserDefaults.standard.set($0, forKey: "hidden")
               p.refresh()
             }))
+        Button(tr("Last operation…")) { p.sheet = .lastOperation }.disabled(
+          p.lastOperationLog.isEmpty)
         Button(tr("Benchmark")) { p.sheet = .benchmark }
         Divider()
         Button(tr("Delete Temporary Files…")) { p.sheet = .temporary }
@@ -242,24 +254,7 @@ struct Pane: View {
   @Environment(\.colorScheme) var mode
   var body: some View {
     VStack(spacing: 0) {
-      HStack(spacing: 3) {
-        Button {
-          activate()
-          p.up()
-        } label: {
-          Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(
-            .blue
-          ).frame(width: 26, height: 24)
-        }.buttonStyle(.plain).modifier(Hover()).help(tr("Up One Level"))
-        HStack(spacing: 4) {
-          Image(nsImage: NSWorkspace.shared.icon(forFile: p.inside ? p.archive : p.directory))
-            .resizable().frame(width: 16, height: 16)
-          TextField("", text: $p.address).textFieldStyle(.plain).onSubmit { p.navigate(p.address) }
-          Menu("") { ForEach(p.history, id: \.self) { s in Button(s) { p.navigate(s) } } }
-            .menuStyle(.borderlessButton).fixedSize()
-        }.padding(.horizontal, 4).frame(height: 23).background(Color(nsColor: .textBackgroundColor))
-          .overlay(Rectangle().strokeBorder(active ? Color.gray : Color.gray.opacity(0.4)))
-      }.padding(.trailing, 2).frame(height: 27).onTapGesture { activate() }.disabled(p.busy)
+      LocationBar(panel: p, active: active, activate: activate)
       Group {
         if p.viewMode == 4 {
           Listing(
@@ -289,8 +284,9 @@ struct Pane: View {
       HStack(spacing: 6) {
         if p.busy {
           ProgressView().controlSize(.small)
-          Text(p.status.replacingOccurrences(of: "\u{8}", with: "")).lineLimit(1).truncationMode(
-            .middle)
+          Text(String(p.status.split(whereSeparator: { $0 == "\u{8}" || $0.isNewline }).last ?? ""))
+            .lineLimit(1).truncationMode(
+              .middle)
           Spacer()
           Button(tr("Cancel")) { p.engine.cancel() }.controlSize(.small)
         } else {
@@ -316,15 +312,25 @@ struct Pane: View {
         if p.busy {
           OperationProgress(
             title: p.operation, status: p.status, started: p.started, cancel: p.engine.cancel,
-            pause: p.mayPause ? p.engine.togglePause : nil
+            pause: p.mayPause ? p.engine.togglePause : nil,
+            background: p.mayPause ? p.engine.setBackground : nil
           )
-          .id(p.started).onDisappear { p.engine.resumeIfPaused() }
+          .id(p.started).onDisappear {
+            p.engine.resumeIfPaused()
+            p.engine.setBackground(false)
+          }
         } else if p.loading {
           ProgressView().controlSize(.small).padding(10).background(
             .regularMaterial, in: RoundedRectangle(cornerRadius: 5))
         }
       }
-      .sheet(item: $p.sheet, onDismiss: { preferencesVersion += 1 }) { sheet in
+      .sheet(
+        item: $p.sheet,
+        onDismiss: {
+          preferencesVersion += 1
+          p.samePaneTransfer = false
+        }
+      ) { sheet in
         switch sheet {
         case .add: AddDialog(path: p.target, inputs: p.incoming, onRun: p.compress)
         case .extract:
@@ -342,10 +348,11 @@ struct Pane: View {
         case .settings: SettingsDialog()
         case .benchmark: Benchmark()
         case .editor: Editor(path: p.editorPath, editable: p.editMode, onSave: p.saveEdit)
+        case .lastOperation: OperationLog(log: p.lastOperationLog)
         case .properties: PropertiesDialog(panel: p)
         case .copyTo, .moveTo:
           TransferDialog(
-            sources: p.selected.map(\.id), initial: p.otherDirectory?() ?? p.directory,
+            sources: p.selected.map(\.id), initial: p.transferInitial,
             move: sheet == .moveTo
           ) { dest in p.transferFiles(to: dest, move: sheet == .moveTo) }
         case .report:
@@ -391,10 +398,10 @@ struct Root: View {
       )
       .preferredColorScheme(theme == 0 ? nil : theme == 1 ? .light : .dark)
       .onAppear {
-        if left.address.isEmpty && !left.busy {
-          left.navigate(NSHomeDirectory())
-          right.navigate(NSHomeDirectory())
-        }
+        left.restore("left")
+        if dual { right.restore("right") }
+        left.partner = right
+        right.partner = left
         let a = left
         let b = right
         let split = $dual
@@ -403,10 +410,50 @@ struct Root: View {
         a.otherDirectory = { [weak b] in split.wrappedValue ? b?.directory : nil }
         b.otherDirectory = { [weak a] in a?.directory }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-          guard NSApp.keyWindow?.sheetParent == nil, NSApp.modalWindow == nil, !p.busy, !p.loading,
-            p.sheet == nil, !(NSApp.keyWindow?.firstResponder is NSTextView)
-          else { return event }
+          guard NSApp.keyWindow?.sheetParent == nil, NSApp.modalWindow == nil, p.sheet == nil else {
+            return event
+          }
           let control = event.modifierFlags.contains(.control)
+          let option = event.modifierFlags.contains(.option)
+          let command = event.modifierFlags.contains(.command)
+          let shift = event.modifierFlags.contains(.shift)
+          if (command && event.keyCode == 37) || (option && [122, 120].contains(event.keyCode)) {
+            let target = command ? p : (event.keyCode == 120 ? right : left)
+            if target === right && !dual { dual = true }
+            second = target === right
+            DispatchQueue.main.async {
+              NotificationCenter.default.post(name: .focusLocation, object: target)
+            }
+            return nil
+          }
+          guard !p.busy, !p.loading, !(NSApp.keyWindow?.firstResponder is NSTextView) else {
+            return event
+          }
+          if (control && event.keyCode == 13) || (option && event.keyCode == 118) {
+            NSApp.keyWindow?.performClose(nil)
+            return nil
+          }
+          if option && [123, 124, 126].contains(event.keyCode) {
+            let peer = p === left ? right : left
+            guard !peer.busy, peer.sheet == nil else { return nil }
+            let location = p.currentLocation
+            var destination = location
+            if event.keyCode != 126, let row = p.selected.first {
+              if p.inside {
+                guard row.folder else { return nil }
+                destination = p.archive + "/" + row.id + "/"
+              } else if row.folder
+                || archiveExtensions.contains(url(row.id).pathExtension.lowercased())
+              {
+                destination = row.id
+              } else {
+                return nil
+              }
+            }
+            dual = true
+            peer.navigate(destination)
+            return nil
+          }
           if control && [99, 118, 96, 97, 98].contains(event.keyCode) { return event }
           if event.modifierFlags.contains(.option),
             let digit = [29, 18, 19, 20, 21, 23, 22, 26, 28, 25].firstIndex(of: Int(event.keyCode))
@@ -415,12 +462,17 @@ struct Root: View {
             return nil
           }
           switch event.keyCode {
+          case 8 where command: p.copySelection(cut: false)
+          case 8 where control, 114 where control: p.copyNames()
+          case 7 where command || control: if !p.inside { p.copySelection(cut: true) }
+          case 9 where command || control, 114 where shift: p.pasteSelection()
+          case 117 where shift: p.remove(permanent: true)
           case 69, 78, 67:
             SelectionCommands.perform(event.keyCode, flags: event.modifierFlags, panel: p)
           case 111 where event.modifierFlags.contains(.option): p.sheet = .foldersHistory
           case 36 where event.modifierFlags.contains(.shift):
-            if !p.inside, let file = p.selected.first { NSWorkspace.shared.open(url(file.id)) }
-          case 6 where control: if !p.inside, p.selection.count == 1 { p.comment() }
+            p.openOutside()
+          case 6 where control: if !p.inside, p.selection.count == 1 { p.sidecarComment() }
           case 42: p.navigate("/")
           case 48 where dual:
             second.toggle()
@@ -435,10 +487,11 @@ struct Root: View {
           case 45 where control: p.create("Create File")
           case 122: p.sheet = .help
           case 99: p.editor(false)
+          case 118 where shift: p.create("Create File")
           case 118: p.editor(true)
           case 120: if p.selection.count == 1 { p.create("Rename") }
-          case 96: p.transfer(false)
-          case 97: p.transfer(true)
+          case 96: p.transfer(false, samePane: shift)
+          case 97: p.transfer(true, samePane: shift)
           case 98: p.create("Create Folder")
           case 101: dual.toggle()
           case 15 where control || event.modifierFlags.contains(.command): p.refresh()
@@ -447,6 +500,9 @@ struct Root: View {
           return nil
         }
       }.onDisappear { if let monitor { NSEvent.removeMonitor(monitor) } }
+      .onChange(of: dual) { _, value in
+        if value { right.restore("right") } else { second = false }
+      }
       .onChange(of: language) { _, _ in FinderPreferences().broadcast() }
       .onChange(of: hidden) { _, value in
         for pane in [left, right] where pane.hidden != value {
@@ -464,6 +520,8 @@ struct Root: View {
       .onOpenURL { p.receivedURL($0) }
       .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification))
     { _ in
+      left.remember("left")
+      if !right.address.isEmpty { right.remember("right") }
       for pane in [left, right] {
         pane.engine.cancel()
         for path in pane.tempPaths { try? fm.removeItem(atPath: path) }

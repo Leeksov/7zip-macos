@@ -15,6 +15,7 @@ void sz_free(SZEngine *engine);
 void sz_cancel(SZEngine *engine);
 int sz_toggle_pause(SZEngine *engine);
 void sz_resume(SZEngine *engine);
+void sz_set_background(SZEngine *engine, int enabled);
 // A checkpoint spans related operations, including gaps between subprocesses.
 uint64_t sz_generation(SZEngine *engine);
 int sz_run_checked(SZEngine *engine, uint64_t generation, char *const argv[],

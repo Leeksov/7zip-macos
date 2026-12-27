@@ -5,6 +5,6 @@ cd "$(dirname "$0")/.."
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/SevenZipListing.XXXXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
 xcrun swiftc -swift-version 5 -parse-as-library -O -target "$(uname -m)-apple-macos14.0" \
-  Mac/Listing.swift Mac/IconListing.swift Mac/Refresh.swift Mac/Lang.swift \
+  Mac/Sidecar.swift Mac/Listing.swift Mac/IconListing.swift Mac/Refresh.swift Mac/Lang.swift \
   Tests/ListingTests.swift -o "$scratch/listing"
-"$scratch/listing" -showParent YES -sortKey name -timeFormat second
+"$scratch/listing" -showParent YES -sortKey name -timeFormat nano -timeUTC NO -alternativeSelection NO

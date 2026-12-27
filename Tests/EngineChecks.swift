@@ -2,6 +2,15 @@ import Foundation
 
 extension Suite {
   func engineChecks() {
+    test("Parse the 26.06 memory usage report without retrying unrelated failures") {
+      let log =
+        "  2 GB : required memory usage size\n  1 GB : allowed memory usage limit\nERROR: Memory usage limit was exceeded.\n"
+      guard case .memoryLimit(let required, let allowed) = EngineError.memoryReport(log) else {
+        throw CocoaError(.fileReadCorruptFile)
+      }
+      try require(required == 2 && allowed == 1, "Incorrect limits")
+      try require(EngineError.memoryReport("ERROR: Bad archive") == nil, "Unexpected retry")
+    }
     test("Cancellation before committing an archive update") {
       try write(bytes, "before")
       try write(original, "after")

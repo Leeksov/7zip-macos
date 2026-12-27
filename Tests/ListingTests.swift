@@ -5,6 +5,7 @@ import SwiftUI
 struct Entry: Identifiable, Hashable {
   let id: String, name: String, folder: Bool, size: Int64, packed: Int64, modified: String,
     attributes: String, crc: String
+  var metadata: [String: String] = [:]
 }
 
 @main
@@ -124,5 +125,58 @@ private struct ListingTests {
     try await Task.sleep(nanoseconds: 100_000_000)
     precondition(cell(1, "name") == "C" && ids == Set([rows[0].id]))
     print("PASS: sortable headers, asynchronous values, retained selection and superseded sort")
+    func press(_ code: UInt16, _ flags: NSEvent.ModifierFlags = []) {
+      let event = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+        windowNumber: window.windowNumber, context: nil, characters: "",
+        charactersIgnoringModifiers: "",
+        isARepeat: false, keyCode: code)!
+      table.keyDown(with: event)
+    }
+    press(115)
+    press(114)
+    precondition(ids.isEmpty, "Parent must not be marked")
+    press(114)
+    press(114)
+    precondition(ids == [rows[2].id, rows[1].id], "Insert should advance the caret")
+    press(49)
+    precondition(ids.count == 3)
+    press(49)
+    precondition(ids.count == 2)
+    press(119)
+    press(126, .shift)
+    precondition(ids == [rows[0].id, rows[1].id])
+    press(126, .shift)
+    precondition(ids.count == 3)
+    press(125, .shift)
+    precondition(ids == [rows[0].id, rows[1].id])
+    print("PASS: Insert, Space, Home, End and growing/shrinking Shift ranges")
+    var archiveRows = rows
+    archiveRows[0].metadata = [
+      "Block": "10", "Method": "LZMA2:16", "Encrypted": "+",
+      "Created": "2026-03-10 03:30:01.123456789",
+    ]
+    archiveRows[1].metadata = ["Block": "2", "Method": "Store", "Encrypted": "-"]
+    archiveRows[2].metadata = [:]
+    let archiveView = Listing(
+      rows: archiveRows, selection: selection, archive: true, open: { _ in }, up: {}, remove: {},
+      activate: {})
+    host.rootView = archiveView
+    host.layoutSubtreeIfNeeded()
+    try await Task.sleep(nanoseconds: 50_000_000)
+    try await waitForOrder("archive.Block", true, "B")
+    precondition(cell(1, "archive.Block") == "2" && cell(2, "archive.Block") == "10")
+    precondition(cell(2, "archive.Encrypted") == "+" && cell(2, "archive.Method") == "LZMA2:16")
+    precondition(cell(2, "archive.Created") == "2026-03-10 03:30:01.123456789")
+    precondition(cell(3, "archive.Created") == "")
+    try await waitForOrder("archive.Block", false, "A")
+    precondition(cell(3, "name") == "C", "Missing archive fields must remain last")
+    host.rootView = view
+    host.layoutSubtreeIfNeeded()
+    try await Task.sleep(nanoseconds: 50_000_000)
+    precondition(
+      table.tableColumns.first(where: { $0.identifier.rawValue == "archive.Block" })?.isHidden
+        == true)
+    print("PASS: archive metadata columns, numeric sort, nanoseconds and local visibility")
   }
 }

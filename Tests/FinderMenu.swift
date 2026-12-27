@@ -48,6 +48,34 @@ import FinderSync
     precondition(requests.map(\.action) == FinderSync.commands)
     precondition(requests.allSatisfy { $0.paths == [input.path] })
     precondition(FinderRequest.decode(URL(string: "sevenzip-local://invalid?path=/")!) == nil)
+    func file(_ name: String) -> URL { scratch.appendingPathComponent(name, isDirectory: false) }
+    precondition(ArchiveNaming.base([file("report.txt")]) == "report")
+    precondition(ArchiveNaming.base([file("report.tar.gz")]) == "report.tar.gz")
+    precondition(ArchiveNaming.base([file("report.7z")]) == "report_2")
+    precondition(ArchiveNaming.base([file("report.txt")], hash: true) == "report.txt")
+    precondition(ArchiveNaming.base([file(".env")]) == ".env")
+    precondition(
+      ArchiveNaming.base([scratch.appendingPathComponent("folder.pkg", isDirectory: true)])
+        == "folder.pkg")
+    let prefix = scratch.lastPathComponent
+    precondition(
+      ArchiveNaming.base([file(prefix + ".7z"), file(prefix + "_2.zip"), file(prefix + "_4.wim")])
+        == prefix + "_3")
+    for (name, stem) in [
+      ("report.zip", "report"), ("report.ZIP.001", "report"), ("report.7z.001", "report"),
+      ("report.part01.rar", "report"), ("report.PART001.RAR", "report"),
+      ("report.tar.gz", "report.tar"), ("report", "report~"),
+    ] {
+      precondition(ArchiveNaming.folder(file(name)) == stem)
+      precondition(
+        ArchiveNaming.outputFolder(scratch.path + "/*", for: file(name)) == file(stem).path)
+      selected = [file(name)]
+      precondition(menu().items.contains { $0.title.contains("“" + stem + "/”") })
+    }
+    selected = [input]
+    sync.options.disabled = ["open"]
+    let openAs = menu().items.first!.submenu!
+    precondition(openAs.items.first?.title == "Open archive")
     var prefs = FinderPreferences()
     prefs.cascade = false
     prefs.icons = false
@@ -109,6 +137,12 @@ import FinderSync
     let out = archive.deletingPathExtension().appendingPathComponent(input.lastPathComponent)
     let bytes = try Data(contentsOf: out)
     precondition(bytes == Data("abc".utf8))
+    let namedVolume = scratch.appendingPathComponent("part.part01.rar")
+    try fm.copyItem(at: archive, to: namedVolume)
+    perform("folder", [namedVolume])
+    let volumeBytes = try Data(
+      contentsOf: scratch.appendingPathComponent("part/" + input.lastPathComponent))
+    precondition(volumeBytes == Data("abc".utf8))
     perform("open", [archive])
     precondition(p.inside && p.rows.first?.name == input.lastPathComponent)
     perform("as-zip", [archive])
@@ -121,7 +155,7 @@ import FinderSync
     p.sheet = nil
     for format in ["7z", "zip"] {
       perform(format, [input])
-      let target = input.appendingPathExtension(format)
+      let target = input.deletingPathExtension().appendingPathExtension(format)
       _ = try e.run(["t", "--", target.path], cwd: scratch.path)
     }
     #if FINDER_MENU_TESTS

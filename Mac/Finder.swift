@@ -46,10 +46,8 @@ struct FinderRequest: Identifiable {
   static let algorithms = [
     "CRC32", "CRC64", "XXH64", "MD5", "SHA1", "SHA256", "SHA384", "SHA512", "SHA3-256", "BLAKE2sp",
   ]
-  static let forcedTypes = [
-    "as-all": "*", "as-parser": "#", "as-exe": "#:e", "as-7z": "7z", "as-zip": "zip",
-    "as-cab": "cab", "as-rar": "rar",
-  ]
+  static let forcedTypes = Dictionary(
+    uniqueKeysWithValues: ArchiveNaming.openTypes.map { ($0.1, $0.0) })
   static let basic: Set<String> = [
     "mail", "mail-7z", "mail-zip",
     "open", "extract", "here", "folder", "test", "add", "7z", "zip", "hash", "sha256-file",
@@ -146,7 +144,7 @@ extension Panel {
       return
     }
     let folder = parent(first)
-    let stem = paths.count == 1 ? url(first).lastPathComponent : url(folder).lastPathComponent
+    let stem = ArchiveNaming.base(paths.map(url), hash: true)
     let dest = child(folder, stem + ".sha256")
     guard !fm.fileExists(atPath: dest) else {
       show(CocoaError(.fileWriteFileExists).localizedDescription + "\n" + dest)
@@ -195,8 +193,7 @@ extension Panel {
     }
     tempPaths.append(scratch.path)
     incoming = paths
-    let stem =
-      paths.count == 1 ? url(paths[0]).lastPathComponent : url(parent(paths[0])).lastPathComponent
+    let stem = ArchiveNaming.base(paths.map(url))
     let ext = format == "mail-zip" ? "zip" : "7z"
     mailTarget = scratch.appendingPathComponent(stem + "." + ext).path
     if format == "mail" {
@@ -212,7 +209,10 @@ extension Panel {
     sheet = nil
     guard let first = incoming.first else { return }
     let base = parent(first)
-    let relative = incoming.map { parent($0) == base ? "./" + url($0).lastPathComponent : $0 }
+    let absolute = switches.contains("-spf") || switches.contains("-spf2")
+    let relative = incoming.map {
+      !absolute && parent($0) == base ? "./" + url($0).lastPathComponent : $0
+    }
     let destination = url(path)
     let split = switches.contains { $0.hasPrefix("-v") }
     func volumes() -> [URL] {
@@ -262,8 +262,7 @@ extension Panel {
 
   func quickAdd(_ paths: [String], _ format: String) {
     guard let first = paths.first else { return }
-    let stem =
-      paths.count == 1 ? url(first).lastPathComponent : url(parent(first)).lastPathComponent
+    let stem = ArchiveNaming.base(paths.map(url))
     let path = child(parent(first), stem + "." + format)
     if fm.fileExists(atPath: path) && ask(tr("Update archive?") + "\n" + path, confirm: true) == nil
     {
@@ -277,8 +276,7 @@ extension Panel {
       refresh()
       return
     }
-    let target = url(path).deletingPathExtension().path
-    let dest = target == path ? path + "~" : target
+    let dest = child(parent(path), ArchiveNaming.folder(url(path)))
     let switches = FinderPreferences().deduplicate ? ["-spe"] : []
     run(["x", "-aou"] + switches + ["-spd", "-bsp1", "-o" + dest, "--", path]) { [self] _, _ in
       unpackFolders(paths.dropFirst())
@@ -340,48 +338,124 @@ extension Panel {
   }
 }
 
+/// Keep the in-app shell menu aligned with Finder. Work on the actual
+/// panel selection so this also supports hidden items and Flat View.
 struct ArchiveMenu: View {
   @ObservedObject var p: Panel
-  var body: some View {
-    Menu("7-Zip") {
-      if let e = p.selected.first, !p.inside {
-        Button(tr("Open archive")) { p.open(e, force: true) }
-      }
-      Button(tr("Add to archive…")) { p.add() }
-      if !p.inside && !p.selection.isEmpty {
-        ForEach(["7z", "zip"], id: \.self) { format in
-          Button(
-            tr("Add") + " «"
-              + (p.selection.count == 1
-                ? url(p.source).lastPathComponent : url(p.directory).lastPathComponent) + "."
-              + format + "»"
-          ) { p.quickAdd(p.selected.map(\.id), format) }
+
+  private struct Selection {
+    let paths: [String]
+    let base: String
+    let hashBase: String
+    let dir: String
+    let includesFolder: Bool
+    let commonParent: Bool
+
+    init(_ entries: [Entry]) {
+      paths = entries.map(\.id)
+      includesFolder = entries.contains(where: { $0.folder })
+      let files = entries.map { URL(fileURLWithPath: $0.id, isDirectory: $0.folder) }
+      base = ArchiveNaming.display(ArchiveNaming.base(files))
+      hashBase = ArchiveNaming.display(ArchiveNaming.base(files, hash: true))
+      dir = files.count == 1 ? ArchiveNaming.display(ArchiveNaming.folder(files[0])) : "*"
+      let firstParent = files.first?.deletingLastPathComponent()
+      commonParent = files.allSatisfy { $0.deletingLastPathComponent() == firstParent }
+    }
+  }
+
+  private func checksums(_ items: Selection) -> some View {
+    Menu("CRC SHA") {
+      ForEach(FinderRequest.algorithms + ["*"], id: \.self) { method in
+        Button(method) {
+          p.run(["h", "-scrc" + method, "-spd", "--"] + items.paths) { out, _ in p.show(out) }
         }
-        Button(tr("Extract") + " → */") { p.unpackFolders(p.selected.map(\.id)[...]) }
       }
-      Button(tr("Extract") + "…") { p.sheet = .extract }.disabled(p.source.isEmpty)
-      Button(tr("Extract Here")) { p.extract(p.directory, ["x", "-aou"], "") }.disabled(
-        p.source.isEmpty)
-      Button(tr("Test archive")) { p.test() }.disabled(p.source.isEmpty)
-      if !p.inside && !p.selection.isEmpty {
-        Menu("CRC SHA") {
-          ForEach(FinderRequest.algorithms + ["*"], id: \.self) { method in
-            Button(method) {
-              p.run(["h", "-scrc" + method, "-spd", "--"] + p.selected.map(\.id)) { out, _ in
-                p.show(out)
-              }
+      if items.commonParent || !items.includesFolder { Divider() }
+      if items.commonParent {
+        Button("SHA-256 → “" + items.hashBase + ".sha256”") { p.createChecksums(items.paths) }
+      }
+      if !items.includesFolder {
+        Button(tr("Calculate checksum") + " · " + tr("Test")) {
+          p.verifyChecksums(items.paths[...])
+        }
+      }
+    }
+  }
+
+  @ViewBuilder private func archiveActions(_ prefs: FinderPreferences, _ items: Selection)
+    -> some View
+  {
+    let hidden = prefs.disabled
+    if !items.includesFolder && !items.paths.isEmpty {
+      if items.paths.count == 1, let first = items.paths.first {
+        if !hidden.contains("open") { Button(tr("Open archive")) { p.load(first) } }
+        if !hidden.contains("as") {
+          Menu(tr("Open archive")) {
+            if hidden.contains("open") { Button(tr("Open archive")) { p.load(first) } }
+            ForEach(ArchiveNaming.openTypes, id: \.1) { pair in
+              Button(pair.0) { p.load(first, type: pair.0) }
             }
           }
-          Divider()
-          Button("SHA-256 → .sha256") { p.createChecksums(p.selected.map(\.id)) }
-          Button(tr("Calculate checksum") + " · " + tr("Test")) {
-            p.verifyChecksums(p.selected.map(\.id)[...])
+        }
+      }
+      if !hidden.contains("extract") { Button(tr("Extract") + "…") { p.sheet = .extract } }
+      if !hidden.contains("here") { Button(tr("Extract Here")) { p.extractHere(items.paths[...]) } }
+      if !hidden.contains("folder") {
+        Button(tr("Extract to:") + " “" + items.dir + "/”") { p.unpackFolders(items.paths[...]) }
+      }
+      if !hidden.contains("test") { Button(tr("Test archive")) { p.test() } }
+    }
+    if !hidden.contains("add") { Button(tr("Add to archive…")) { p.add() } }
+    if !items.paths.isEmpty {
+      ForEach(["7z", "zip"], id: \.self) { format in
+        if !hidden.contains(format) {
+          Button(
+            tr("Add to {0}").replacingOccurrences(
+              of: "{0}", with: "“" + items.base + "." + format + "”")
+          ) {
+            p.quickAdd(items.paths, format)
           }
         }
       }
-      if p.inside {
+      if !hidden.contains("mail") {
+        Button(tr("Compress and email…")) { p.prepareMail(items.paths, format: "mail") }
+      }
+      ForEach(["7z", "zip"], id: \.self) { format in
+        if !hidden.contains("mail-" + format) {
+          Button(
+            tr("Compress to {0} and email").replacingOccurrences(
+              of: "{0}", with: "“" + items.base + "." + format + "”")
+          ) {
+            p.prepareMail(items.paths, format: "mail-" + format)
+          }
+        }
+      }
+      if !hidden.contains("crc") { checksums(items) }
+    }
+  }
+
+  var body: some View {
+    if p.inside {
+      Menu("7-Zip") {
+        Button(tr("Add to archive…")) { p.add() }.disabled(!p.mayWrite)
+        Button(tr("Extract") + "…") { p.sheet = .extract }
+        Button(tr("Extract Here")) { p.extract(p.directory, ["x", "-aou"], "") }
+        Button(tr("Test archive")) { p.test() }
         Button(tr("Replace file…")) { p.replaceFile() }.disabled(
-          p.selection.count != 1 || p.selected.first?.folder == true)
+          !p.mayWrite || p.selection.count != 1 || p.selected.first?.folder == true)
+      }
+    } else {
+      let prefs = FinderPreferences()
+      let items = Selection(p.selected)
+      if prefs.cascade {
+        Menu("7-Zip") { archiveActions(prefs, items) }
+      } else {
+        archiveActions(prefs, items)
+      }
+      if !items.paths.isEmpty && !prefs.disabled.contains("crc-root")
+        && (prefs.cascade || prefs.disabled.contains("crc"))
+      {
+        checksums(items)
       }
     }
   }

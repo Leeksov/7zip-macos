@@ -186,7 +186,8 @@ struct TransferDialog: View {
     .frame(width: 500)
     .modifier(DialogWindow(title: move ? tr("Move") : tr("Copy")))
     .onAppear {
-      destination = TransferPath.folder(initial)
+      destination =
+        sources.count == 1 && initial == sources.first ? initial : TransferPath.folder(initial)
       recents = UserDefaults.standard.stringArray(forKey: historyKey) ?? []
       editing = true
     }

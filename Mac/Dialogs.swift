@@ -2,6 +2,85 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+// A volume sequence assigns a size to each part. 7zz repeats the last size.
+// Normalize binary suffixes to bytes so the UI and engine use the same units.
+enum DialogVolume {
+  static let presets = [
+    "10M", "100M", "1000M", "650M - CD", "700M - CD", "4092M - FAT",
+    "4480M - DVD", "8128M - DVD DL", "23040M - BD",
+  ]
+  static func sizes(_ text: String) -> [UInt64]? {
+    let source = presets.contains(text) ? String(text.prefix { $0 != " " }) : text
+    var tokens = source.lowercased().split(whereSeparator: { $0.isWhitespace })[...]
+    let units = ["b": 0, "k": 10, "m": 20, "g": 30, "t": 40]
+    var parts = [UInt64]()
+    while let token = tokens.popFirst() {
+      let digits = token.prefix { $0.isASCII && $0.isNumber }
+      guard let value = UInt64(digits), value > 0 else { return nil }
+      var unit = String(token.dropFirst(digits.count))
+      if unit.isEmpty, let next = tokens.first, let first = next.first, first.isLetter {
+        unit = String(tokens.removeFirst())
+      }
+      if unit.count > 1 {
+        guard let first = unit.first, "kmgt".contains(first),
+          ["b", "ib"].contains(String(unit.dropFirst()))
+        else { return nil }
+        unit = String(first)
+      }
+      guard let bits = units[unit.isEmpty ? "b" : unit], value <= (UInt64(Int64.max) >> bits) else {
+        return nil
+      }
+      parts.append(value << bits)
+    }
+    return parts
+  }
+  static func switches(_ parts: [UInt64]) -> [String] { parts.map { "-v" + String($0) + "b" } }
+}
+
+enum DialogCodec {
+  static func levels(_ format: String) -> [Int] {
+    switch format {
+    case "7z": return Array(0...9)
+    case "xz": return Array(1...9)
+    case "zip": return [0, 1, 3, 5, 7, 9]
+    case "gzip": return [1, 5, 7, 9]
+    case "bzip2": return [1, 3, 5, 7, 9]
+    default: return [0]
+    }
+  }
+
+  static func blocks(_ format: String) -> [String] {
+    guard format == "7z" || format == "xz" else { return [""] }
+    var list = [""]
+    if format == "7z" { list.append("off") }
+    for power in 0...16 {
+      if power < 10 {
+        list.append(String(1 << power) + "m")
+      } else {
+        list.append(String(1 << (power - 10)) + "g")
+      }
+    }
+    list.append("on")
+    return list
+  }
+
+  static func precisions(_ format: String, _ method: String) -> [(Int, String)] {
+    var values: [(Int, String)] = [(-1, tr("Auto"))]
+    if format == "zip" {
+      values.append((0, "Windows • 100 ns"))
+      values.append((1, "Unix • 1 s"))
+      values.append((2, "DOS • 2 s"))
+    } else if format == "tar" && method == "POSIX" {
+      values.append((1, "Unix • 1 s"))
+      values.append((19, "1 ms"))
+      values.append((22, "1 μs"))
+      values.append((0, "Windows • 100 ns"))
+      values.append((3, "1 ns"))
+    }
+    return values
+  }
+}
+
 private enum ArchiveInput {
   static func isDirectory(_ path: String) -> Bool {
     var directory: ObjCBool = false
@@ -12,16 +91,6 @@ private enum ArchiveInput {
   static func validPassword(_ value: String) -> Bool {
     value.utf8.count <= 2047 && !value.utf8.contains(0)
       && value.rangeOfCharacter(from: .newlines) == nil
-  }
-
-  static func validVolume(_ value: String) -> Bool {
-    guard let last = value.last else { return true }
-    let scales: [Character: UInt64] = ["b": 1, "k": 1 << 10, "m": 1 << 20, "g": 1 << 30]
-    let digits = scales[last] == nil ? value[...] : value.dropLast()
-    guard digits.allSatisfy({ $0.isASCII && $0.isNumber }),
-      let count = UInt64(digits), count > 0
-    else { return false }
-    return count <= UInt64(Int64.max) / (scales[last] ?? 1)
   }
 
   // Check that the selected module is a Windows PE file. 7zz reads it as data.
@@ -435,7 +504,9 @@ struct AddDialog: View {
   @State private var volumes = ""
   @State private var parameters = ""
   @State private var update = ""
-  @State private var absolute = false
+  @State private var pathMode = ""
+  @State private var precision = -1
+  @State private var tinyVolume = false
   @State private var shared = false
   @State private var delete = false
   @State private var password = ""
@@ -469,7 +540,8 @@ struct AddDialog: View {
     let selected = valid && (path as NSString).pathExtension.lowercased() == "7z" ? last : "7z"
     let choices = Self.defaults(for: selected)
     _format = State(initialValue: selected)
-    _path = State(initialValue: Self.replacingExtension(of: path, from: "7z", to: selected))
+    let suffix = selected == "hash" ? choices.method.lowercased() : selected
+    _path = State(initialValue: Self.replacingExtension(of: path, from: "7z", to: suffix))
     _method = State(initialValue: choices.method)
     _level = State(initialValue: choices.level)
     _word = State(initialValue: choices.word)
@@ -487,7 +559,7 @@ struct AddDialog: View {
     guard picker.runModal() == .OK, let url = picker.url else { return }
     guard ArchiveInput.isWindowsModule(url) else { return fail(picker.message ?? "") }
     module = url
-    if method == "BZip2" {
+    if !Self.sfxMethods.contains(method) {
       method = "LZMA2"
       dictionary = 0
       word = 0
@@ -525,11 +597,13 @@ struct AddDialog: View {
       .help(tr("Select the original Windows 7-Zip module (7z.sfx)."))
   }
 
-  private static let formats = ["7z", "zip", "tar", "wim", "xz", "gzip", "bzip2"]
-  private var methods: [String] { Self.methods(for: format).filter { !sfx || $0 != "BZip2" } }
+  private static let formats = ["7z", "zip", "tar", "wim", "xz", "gzip", "bzip2", "hash"]
+  private static let sfxMethods = ["LZMA2", "LZMA", "PPMd", "Copy"]
+  private var methods: [String] { sfx ? Self.sfxMethods : Self.methods(for: format) }
   private static func methods(for format: String) -> [String] {
     switch format {
-    case "7z": return ["LZMA2", "LZMA", "PPMd", "BZip2"]
+    case "7z": return ["LZMA2", "LZMA", "PPMd", "BZip2", "Deflate", "Deflate64", "Copy"]
+    case "hash": return ["SHA256", "SHA1"]
     case "zip": return ["Deflate", "Deflate64", "BZip2", "LZMA", "PPMd"]
     case "tar": return ["GNU", "POSIX"]
     case "xz": return ["LZMA2"]
@@ -540,14 +614,16 @@ struct AddDialog: View {
   }
   private static func defaults(for format: String) -> CompressionOptions {
     let available = methods(for: format)
-    let storeOnly = ["tar", "wim"].contains(format)
+    let storeOnly = ["tar", "wim", "hash"].contains(format)
     guard let saved = CompressionOptions.saved(for: format),
-      available.contains(saved.method), [0, 1, 3, 5, 7, 9].contains(saved.level),
+      available.contains(saved.method), DialogCodec.levels(format).contains(saved.level),
       !storeOnly || saved.level == 0,
-      (0...1024).contains(saved.dictionary), (0...273).contains(saved.word),
+      (0...1024).contains(saved.dictionary)
+        || (saved.method.hasPrefix("LZMA") && [-64, -256].contains(saved.dictionary)),
+      (0...273).contains(saved.word),
       (0...ProcessInfo.processInfo.activeProcessorCount).contains(saved.threads),
       ["", "10%", "25%", "50%", "75%", "80%", "90%", "100%"].contains(saved.memoryLimit),
-      ["", "off", "1m", "16m", "128m", "1g", "4g", "on"].contains(saved.block)
+      DialogCodec.blocks(format).contains(saved.block)
     else {
       return CompressionOptions(
         level: storeOnly ? 0 : 5, method: available[0],
@@ -559,7 +635,7 @@ struct AddDialog: View {
   private static func replacingExtension(of path: String, from old: String, to new: String)
     -> String
   {
-    let ext = ["gzip": "gz", "bzip2": "bz2"]
+    let ext = ["gzip": "gz", "bzip2": "bz2", "hash": "sha256"]
     guard old != new, (path as NSString).pathExtension.lowercased() == (ext[old] ?? old) else {
       return path
     }
@@ -568,9 +644,20 @@ struct AddDialog: View {
 
   private func changeFormat(from old: String, to new: String) {
     if module != nil { disableModule() }
-    path = Self.replacingExtension(of: path, from: old, to: new)
+    let prior = old == "hash" ? method.lowercased() : old
+    path = Self.replacingExtension(of: path, from: prior, to: new)
+    precision = -1
+    if new == "hash" {
+      delete = false
+      update = ""
+      volumes = ""
+      parameters = ""
+    }
     let saved = Self.defaults(for: new)
     method = saved.method
+    if new == "hash" && method == "SHA1" {
+      path = Self.replacingExtension(of: path, from: "sha256", to: "sha1")
+    }
     level = saved.level
     dictionary = saved.dictionary
     word = saved.word
@@ -581,9 +668,34 @@ struct AddDialog: View {
   }
 
   private var encryptable: Bool { format == "7z" || format == "zip" }
-  private var compressible: Bool { !["tar", "wim"].contains(format) }
+  private var compressible: Bool { !["tar", "wim", "hash"].contains(format) }
+  private var timeChoices: [(Int, String)] { DialogCodec.precisions(format, method) }
+  private var canCreateTime: Bool { format == "7z" || (format == "zip" && precision <= 0) }
+  private var canAccessTime: Bool { canCreateTime || (format == "tar" && method == "POSIX") }
+  private var canModifyTime: Bool { encryptable || format == "gzip" || format == "tar" }
+  private var levels: [(Int, String)] {
+    let labels: [Int: String] = [
+      0: tr("Store"), 1: tr("Fastest"), 3: tr("Fast"), 5: tr("Normal"), 7: tr("Maximum"),
+      9: tr("Ultra"),
+    ]
+    return DialogCodec.levels(format).map { n in
+      let suffix = labels[n].map { " — " + $0 } ?? ""
+      return (n, String(n) + suffix)
+    }
+  }
+  private var blockChoices: [(String, String)] {
+    DialogCodec.blocks(format).map { token in
+      switch token {
+      case "": return (token, tr("Auto"))
+      case "on": return (token, tr("Solid"))
+      case "off": return (token, tr("Non-solid"))
+      default:
+        return (token, String(token.dropLast()) + " " + tr(token.hasSuffix("m") ? "MB" : "GB"))
+      }
+    }
+  }
   private var lzma: Bool { method.hasPrefix("LZMA") && level != 0 }
-  private var allowsLimit: Bool { ["7z", "zip", "xz"].contains(format) && level > 0 }
+  private var allowsLimit: Bool { compressible && level > 0 && method != "Copy" }
   private var dictionaryChoices: [(Int, String)] {
     var choices: [(Int, String)] = [(0, tr("Auto"))]
     if method == "BZip2" {
@@ -592,8 +704,17 @@ struct AddDialog: View {
         choices.append((value, String(value) + " " + tr("KB")))
       }
     } else if lzma || method == "PPMd" {
+      // Existing presets use MiB values. Negative LZMA choices denote KiB.
+      if lzma {
+        choices.append((-64, "64 " + tr("KB")))
+        choices.append((-256, "256 " + tr("KB")))
+      }
       let maximum = method == "PPMd" && format == "zip" ? 256 : 1024
-      let values: [Int] = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
+      let compact = method == "PPMd" && format == "zip"
+      let values: [Int] =
+        compact
+        ? [1, 2, 4, 8, 16, 32, 64, 128, 256]
+        : [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024]
       for value in values where value <= maximum {
         choices.append((value, String(value) + " " + tr("MB")))
       }
@@ -613,7 +734,7 @@ struct AddDialog: View {
   }
   private var processors: Int { ProcessInfo.processInfo.activeProcessorCount }
   private var volume: String {
-    volumes.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+    volumes.trimmingCharacters(in: .whitespacesAndNewlines)
   }
   private var extra: [String] {
     parameters.split(whereSeparator: { $0.isWhitespace }).map(String.init)
@@ -668,46 +789,66 @@ struct AddDialog: View {
       return fail(
         tr("This format does not support encryption. Choose 7z or zip or remove the password."))
     }
-    if !ArchiveInput.validVolume(volume) { return fail(tr("Enter a volume size, e.g. 100M.")) }
+    guard let parts = DialogVolume.sizes(volume) else {
+      return fail(tr("Enter a volume size, e.g. 100M."))
+    }
+    if format == "hash", FileManager.default.fileExists(atPath: target) {
+      return fail(tr("Choose a new checksum file."))
+    }
     if !extra.allSatisfy({ !$0.hasPrefix("-") && !$0.hasPrefix("@") && !$0.utf8.contains(0) }) {
       return fail(tr("Enter method options without -m, e.g. fb=64."))
     }
+    if let last = parts.last, last < 102400 { tinyVolume = true } else { confirmDeletion() }
+  }
+
+  private func confirmDeletion() {
     if delete || update == "-uq0x1z1" { confirm = true } else { run() }
   }
 
   private func run() {
+    guard let parts = DialogVolume.sizes(volume) else { return }
     var switches = ["-t" + format]
     if sfx, let module { switches.append("-sfx" + module.path) }
     if compressible { switches.append("-mx=\(level)") }
     if level != 0 {
       if format == "7z" {
         switches.append("-m0=" + method)
-        if !block.isEmpty { switches.append("-ms=" + block) }
+
       } else if format == "zip" {
         switches.append("-mm=" + method)
       }
+      if (format == "7z" || format == "xz") && !block.isEmpty {
+        switches.append(block == "on" ? "-ms" : "-ms=" + block)
+      }
       let prefix = format == "7z" ? "-m0" : "-m"
-      if dictionary > 0 {
+      if lzma && dictionary < 0 {
+        switches.append(prefix + "d=" + String(-dictionary) + "k")
+      } else if dictionary > 0 {
         let key = method == "PPMd" ? "mem=" : "d="
         switches.append(prefix + key + String(dictionary) + (method == "BZip2" ? "k" : "m"))
       }
       if word > 0 { switches.append(prefix + (method == "PPMd" ? "o=" : "fb=") + String(word)) }
       if allowsLimit && !memoryLimit.isEmpty { switches.append("-mmemuse=" + memoryLimit) }
-      if compressible && threads > 0 { switches.append("-mmt=\(threads)") }
+      if compressible && format != "gzip" && method != "Copy" && threads > 0 {
+        switches.append("-mmt=\(threads)")
+      }
     }
-    if format == "tar" { switches.append("-mm=" + method) }
+    if format == "tar" || format == "hash" { switches.append("-mm=" + method) }
     if !update.isEmpty { switches.append(update) }
-    if !volume.isEmpty { switches.append("-v" + volume) }
-    if absolute { switches.append("-spf") }
+    switches += DialogVolume.switches(parts)
+    if !pathMode.isEmpty { switches.append(pathMode) }
     if shared { switches.append("-ssw") }
     if delete { switches.append("-sdel") }
     if links { switches.append("-snl") }
     if hardLinks && ["tar", "wim"].contains(format) { switches.append("-snh") }
     if latest { switches.append("-stl") }
     if preserve { switches.append("-ssp") }
-    if encryptable && !modified { switches.append("-mtm=off") }
-    if encryptable && created { switches.append("-mtc=on") }
-    if encryptable && accessed { switches.append("-mta=on") }
+    if precision >= 0 && timeChoices.contains(where: { $0.0 == precision }) {
+      switches.append("-mtp=" + String(precision))
+    }
+    if canModifyTime && !modified { switches.append("-mtm=off") }
+    if canCreateTime && created { switches.append("-mtc=on") }
+    if canAccessTime && accessed { switches.append("-mta=on") }
     if !password.isEmpty {
       if format == "7z" && headers { switches.append("-mhe=on") }
       if format == "zip" { switches.append("-mem=" + encryption) }
@@ -737,7 +878,7 @@ struct AddDialog: View {
   // Estimates adapted from CCompressDialog::GetMemoryUsage_Threads_Dict_DecompMem.
   private var memory: (String, String) {
     let n = threads == 0 ? processors : threads
-    if level == 0 { return ("1 " + tr("MB"), "1 " + tr("MB")) }
+    if level == 0 || method == "Copy" { return ("1 " + tr("MB"), "1 " + tr("MB")) }
     if method.hasPrefix("Deflate") {
       return ("≈ \(4*n + (format == "zip" && n > 1 ? n*64 : 0)) " + tr("MB"), "2 " + tr("MB"))
     }
@@ -750,8 +891,15 @@ struct AddDialog: View {
       return ("≈ \(packed) " + tr("MB"), "≈ \(size) " + tr("MB"))
     }
     guard lzma else { return ("—", "—") }
-    let defaults: [Int: Double] = [1: 0.25, 3: 4, 5: 32, 7: 128, 9: 256]
-    let d: Double = dictionary > 0 ? Double(dictionary) : (defaults[level] ?? 32)
+    let defaults: [Int: Double] = [
+      1: 0.25, 2: 1, 3: 4, 4: 16, 5: 32, 6: 64, 7: 128, 8: 256, 9: 256,
+    ]
+    let d: Double
+    if dictionary < 0 {
+      d = Double(-dictionary) / 1024.0
+    } else {
+      d = dictionary > 0 ? Double(dictionary) : (defaults[level] ?? 32)
+    }
     let pair = level >= 5 && n > 1
     let serial = method == "LZMA" && format != "zip"
     let workers: Int = serial ? 1 : max(1, n / (pair ? 2 : 1))
@@ -798,56 +946,48 @@ struct AddDialog: View {
     VStack(alignment: .leading, spacing: 9) {
       row(tr("Archive format:"), $format, Self.formats.map { ($0, $0) })
         .onChange(of: format) { old, new in changeFormat(from: old, to: new) }
-      row(
-        tr("Compression level:"), $level,
-        [
-          (0, "0 — " + tr("Store")), (1, "1 — " + tr("Fastest")),
-          (3, "3 — " + tr("Fast")),
-          (5, "5 — " + tr("Normal")), (7, "7 — " + tr("Maximum")),
-          (9, "9 — " + tr("Ultra")),
-        ]
-      ).disabled(!compressible)
+      row(tr("Compression level:"), $level, levels).disabled(!compressible)
       row(
         tr("Compression method:"),
         Binding(
           get: { method },
           set: { choice in
             if method != choice {
+              if format == "hash" {
+                path = Self.replacingExtension(
+                  of: path, from: method.lowercased(), to: choice.lowercased())
+              }
+              precision = -1
               method = choice
               dictionary = 0
               word = 0
             }
           }), methods.map { ($0, $0) }
       )
-      .disabled(methods.count == 1 || (level == 0 && format != "tar"))
+      .disabled(methods.count == 1 || (level == 0 && compressible))
       row(tr("Dictionary size:"), $dictionary, dictionaryChoices).disabled(
         dictionaryChoices.count < 2 || level == 0)
-      row(tr("Word size:"), $word, wordChoices).disabled(wordChoices.count < 2 || level == 0)
-      row(
-        tr("Solid block size:"), $block,
-        [
-          ("", tr("Auto")), ("off", tr("Non-solid")), ("1m", "1 " + tr("MB")),
-          ("16m", "16 " + tr("MB")),
-          ("128m", "128 " + tr("MB")), ("1g", "1 " + tr("GB")), ("4g", "4 " + tr("GB")),
-          ("on", tr("Solid")),
-        ]
-      ).disabled(format != "7z" || level == 0)
+      row(tr(method == "PPMd" ? "Order:" : "Word size:"), $word, wordChoices).disabled(
+        wordChoices.count < 2 || level == 0)
+      row(tr("Solid block size:"), $block, blockChoices).disabled(
+        blockChoices.count < 2 || level == 0)
       row(
         tr("Number of CPU threads:"), $threads,
         [(0, tr("Auto") + " / \(processors)")] + (1...processors).map { ($0, String($0)) }
       )
-      .disabled(!compressible || level == 0)
+      .disabled(!compressible || level == 0 || format == "gzip" || method == "Copy")
       memoryRows
       Text(tr("Split to volumes, bytes:"))
       HStack {
         TextField(tr("e.g. 100M"), text: $volumes)
         Menu("") {
           Button(tr("Do not split")) { volumes = "" }
-          ForEach(["10M", "100M", "700M", "1G", "4G"], id: \.self) { size in
+          ForEach(DialogVolume.presets, id: \.self) { size in
             Button(size) { volumes = size }
           }
         }.menuStyle(.borderlessButton).buttonStyle(.plain).frame(width: 26)
-      }.disabled(sfx)
+      }.disabled(sfx || format == "hash").help(
+        tr("Separate sizes with spaces. The final size repeats."))
       Text(tr("Parameters:"))
       TextField(tr("e.g. mc=32"), text: $parameters)
       Button(tr("Options…")) { options = true }.popover(isPresented: $options) { advanced }
@@ -862,9 +1002,10 @@ struct AddDialog: View {
         !["tar", "wim"].contains(format))
       Divider()
       Text(tr("Time")).font(.headline)
-      Toggle(tr("Store modification time"), isOn: $modified).disabled(!encryptable)
-      Toggle(tr("Store creation time"), isOn: $created).disabled(!encryptable)
-      Toggle(tr("Store last access time"), isOn: $accessed).disabled(!encryptable)
+      row(tr("Timestamp precision:"), $precision, timeChoices).disabled(timeChoices.count < 2)
+      Toggle(tr("Store modification time"), isOn: $modified).disabled(!canModifyTime)
+      Toggle(tr("Store creation time"), isOn: $created).disabled(!canCreateTime)
+      Toggle(tr("Store last access time"), isOn: $accessed).disabled(!canAccessTime)
       Toggle(tr("Set archive time to latest file time"), isOn: $latest)
       Toggle(tr("Do not change source files last access time"), isOn: $preserve)
       HStack {
@@ -882,15 +1023,18 @@ struct AddDialog: View {
           ("", tr("Add and replace files")), ("-ux1z1", tr("Update and add files")),
           ("-ur0x1z1", tr("Freshen existing files")), ("-uq0x1z1", tr("Synchronize files")),
         ]
-      ).disabled(sfx)
+      ).disabled(sfx || format == "hash")
       row(
-        tr("Path mode:"), $absolute,
-        [(false, tr("Relative pathnames")), (true, tr("Absolute pathnames"))])
+        tr("Path mode:"), $pathMode,
+        [
+          ("", tr("Relative pathnames")), ("-spf2", tr("Full pathnames")),
+          ("-spf", tr("Absolute pathnames")),
+        ])
       GroupBox(tr("Options")) {
         VStack(alignment: .leading, spacing: 9) {
           sfxControls
           Toggle(tr("Compress shared files"), isOn: $shared)
-          Toggle(tr("Delete files after compression"), isOn: $delete)
+          Toggle(tr("Delete files after compression"), isOn: $delete).disabled(format == "hash")
         }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
       }
       GroupBox(tr("Encryption")) {
@@ -928,10 +1072,16 @@ struct AddDialog: View {
       Divider()
       DialogButtons(
         help: tr(
-          "7z and zip support encryption. For gzip, bzip2 and xz choose a single file. Add K, M or G to the volume size. Enter method options separated by spaces, without -m."
+          "7z and zip support encryption. For gzip, bzip2 and xz choose a single file. Use K, M, G or T for volumes. Separate sizes with spaces, e.g. 10M 100M. The final size repeats. Enter method options separated by spaces, without -m."
         ), run: validate)
     }.modifier(DialogWindow(title: tr("Add to archive")))
       .alert(message, isPresented: $warning) { Button(tr("OK")) {} }
+      .alert(tr("Split to volumes, bytes:"), isPresented: $tinyVolume) {
+        Button(tr("Continue"), action: confirmDeletion)
+        Button(tr("Cancel"), role: .cancel) {}
+      } message: {
+        Text(tr("The final volume size is below 100 KB. This can create many files. Continue?"))
+      }
       .alert(tr("Confirm Multiple File Delete"), isPresented: $confirm) {
         Button(tr("Continue"), role: .destructive, action: run)
         Button(tr("Cancel"), role: .cancel) {}

@@ -7,6 +7,7 @@ func parent(_ p: String) -> String { url(p).deletingLastPathComponent().path }
 struct Entry: Identifiable, Hashable {
   let id: String, name: String, folder: Bool, size: Int64, packed: Int64, modified: String,
     attributes: String, crc: String
+  var metadata: [String: String] = [:]
   static func parse(_ output: String) -> [Entry] { listing(output).entries }
   static func listing(_ output: String) -> (entries: [Entry], duplicates: Bool) {
     var duplicates = false
@@ -33,7 +34,7 @@ struct Entry: Identifiable, Hashable {
           id: id, name: String(id.split(separator: "/").last ?? ""), folder: folder,
           size: Int64(fields["Size"] ?? "") ?? -1, packed: Int64(fields["Packed Size"] ?? "") ?? -1,
           modified: String((fields["Modified"] ?? "").prefix(19)), attributes: attr,
-          crc: fields["CRC"] ?? ""))
+          crc: fields["CRC"] ?? "", metadata: fields))
     }
     return (entries, duplicates)
   }
@@ -70,12 +71,21 @@ struct Entry: Identifiable, Hashable {
         flat
         ? file.pathComponents.suffix(max(1, enumerator.level)).joined(separator: "/")
         : file.lastPathComponent
+      var precision = [String: String]()
+      var info = stat()
+      if Darwin.lstat(file.path, &info) == 0 {
+        let stamp = info.st_mtimespec
+        precision["Modified"] =
+          date.string(from: Date(timeIntervalSince1970: Double(stamp.tv_sec)))
+          + String(format: ".%09ld", stamp.tv_nsec)
+      }
       result.append(
         Entry(
           id: (dir == "/" ? "/" : dir + "/") + name,
           name: name,
           folder: folder, size: folder ? -1 : Int64(v?.fileSize ?? 0), packed: -1,
-          modified: v?.contentModificationDate.map(date.string) ?? "", attributes: attr, crc: ""))
+          modified: String((precision["Modified"] ?? "").prefix(19)), attributes: attr, crc: "",
+          metadata: precision))
     }
     if let failure { throw failure }
     return result
@@ -83,7 +93,7 @@ struct Entry: Identifiable, Hashable {
 }
 enum Modal: String, Identifiable {
   case add, extract, split, combine, report, editor, settings, benchmark, mail, help, about,
-    temporary, foldersHistory, properties, copyTo, moveTo
+    temporary, foldersHistory, properties, copyTo, moveTo, lastOperation
   var id: String { rawValue }
 }
 
@@ -117,20 +127,7 @@ final class Panel: ObservableObject {
   var mayPause = false
   var overwriteResponse: (String) -> String = Panel.confirmOverwrite
   static func confirmOverwrite(_ prompt: String) -> String {
-    let choices = [
-      ("Yes", "y"), ("Yes to All", "a"), ("No", "n"), ("No to All", "s"), ("Auto Rename", "u"),
-      ("Cancel", "q"),
-    ]
-    let alert = NSAlert()
-    alert.messageText = tr("Confirm File Replace")
-    alert.informativeText = String(prompt.suffix(1600))
-    for (title, _) in choices { alert.addButton(withTitle: tr(title)) }
-    alert.buttons[0].keyEquivalent = ""
-    alert.buttons[2].keyEquivalent = "\r"
-    alert.buttons.last?.keyEquivalent = "\u{1b}"
-    let answer =
-      alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
-    return choices.indices.contains(answer) ? choices[answer].1 : "q"
+    ArchivePrompts.overwrite(prompt)
   }
   func requireWritable() -> Bool {
     if !mayWrite {
@@ -189,6 +186,47 @@ final class Panel: ObservableObject {
   }
   @Published var status = ""
   @Published var report = ""
+  @Published var lastOperationLog = ""
+  weak var partner: Panel?
+  var samePaneTransfer = false
+  var transferInitial: String {
+    if samePaneTransfer && !inside, let e = selected.first { return e.id }
+    return transferTarget
+  }
+  var currentLocation: String { inside ? archive + "/" + prefix : directory }
+  func restore(_ key: String, store: UserDefaults = .standard) {
+    guard address.isEmpty, !busy, !loading else { return }
+    let saved = store.integer(forKey: key + ".mode")
+    if (1...4).contains(saved) { viewMode = saved }
+    let resume = store.object(forKey: "restorePanels") as? Bool ?? true
+    if resume {
+      history = store.stringArray(forKey: key + ".history") ?? []
+      if let path = store.string(forKey: key + ".folder"), path.hasPrefix("/"),
+        fm.isReadableFile(atPath: path), url(path).hasDirectoryPath
+      {
+        flat = store.bool(forKey: key + ".flat") && path != "/" && path != NSHomeDirectory()
+        navigate(path)
+        return
+      }
+    }
+    navigate(NSHomeDirectory())
+  }
+  func remember(_ key: String, store: UserDefaults = .standard) {
+    store.set(viewMode, forKey: key + ".mode")
+    let resume = store.object(forKey: "restorePanels") as? Bool ?? true
+    guard resume else {
+      for suffix in [".folder", ".flat", ".history"] { store.removeObject(forKey: key + suffix) }
+      return
+    }
+    let tmp = fm.temporaryDirectory.standardizedFileURL.path + "/"
+    let paths = history.filter { !$0.hasPrefix(tmp) && !$0.hasPrefix("/private" + tmp) }
+    store.set(paths, forKey: key + ".history")
+    if !finderSelection && !directory.hasPrefix(tmp) && !directory.hasPrefix("/private" + tmp) {
+      store.set(directory, forKey: key + ".folder")
+      store.set(flat && !inside, forKey: key + ".flat")
+    }
+  }
+  var transferTarget: String { samePaneTransfer ? directory : otherDirectory?() ?? directory }
   @Published var history = [String]()
   @Published var hidden = UserDefaults.standard.bool(forKey: "hidden")
   @Published var flat = false
@@ -219,17 +257,14 @@ final class Panel: ObservableObject {
   var source: String { inside ? archive : selected.first?.id ?? "" }
   var names: [String] { inside ? selected.map(\.id) : [] }
   var target: String {
-    let base =
-      incoming.count == 1
-      ? (url(incoming[0]).deletingPathExtension().lastPathComponent)
-      : url(directory).lastPathComponent
+    let base = ArchiveNaming.base(incoming.map(url))
     return inside ? archive : child(directory, base + ".7z")
   }
   var destination: String {
-    if inside { return otherDirectory?() ?? directory }
-    if source.isEmpty { return directory }
-    let stem = url(source).deletingPathExtension().path
-    return stem == source ? stem + "~" : stem
+    if inside { return transferTarget }
+    guard !source.isEmpty else { return directory }
+    let leaf = selection.count > 1 ? "*" : ArchiveNaming.folder(url(source))
+    return child(parent(source), leaf)
   }
   func message(_ s: String) {
     let alert = NSAlert()
@@ -240,9 +275,10 @@ final class Panel: ObservableObject {
   func ask(_ title: String, _ initial: String = "", secret: Bool = false, confirm: Bool = false)
     -> String?
   {
+    if secret { return ArchivePrompts.password(title: tr(title)) }
     let a = NSAlert()
     a.messageText = tr(title)
-    let box: NSTextField = secret ? NSSecureTextField() : NSTextField()
+    let box = NSTextField()
     if !confirm {
       box.frame = NSRect(x: 0, y: 0, width: 380, height: 24)
       box.stringValue = initial
@@ -358,7 +394,8 @@ final class Panel: ObservableObject {
         visible.append(
           Entry(
             id: entry.id, name: tail, folder: entry.folder, size: entry.size, packed: entry.packed,
-            modified: entry.modified, attributes: entry.attributes, crc: entry.crc))
+            modified: entry.modified, attributes: entry.attributes, crc: entry.crc,
+            metadata: entry.metadata))
       } else if let i = tail.firstIndex(of: "/") {
         let name = String(tail[..<i])
         let id = pre + name
@@ -380,6 +417,7 @@ final class Panel: ObservableObject {
   }
   func run(
     _ args: [String], _ pw: String = "", cwd: String? = nil,
+    memory: MemoryBatch? = nil, skip: (() -> Void)? = nil,
     then: @escaping (String, String) -> Void
   ) {
     guard !busy else { return }
@@ -401,6 +439,9 @@ final class Panel: ObservableObject {
     {
       command.insert("-t" + archiveType, at: 1)
     }
+    if ["a", "u", "x", "e", "t", "d", "rn", "h"].contains(command.first ?? "") {
+      command.insert("-bt", at: 1)
+    }
     let finalArgs = command
     let ask = command.prefix(while: { $0 != "--" }).contains("-ask")
     let responder = overwriteResponse
@@ -414,13 +455,19 @@ final class Panel: ObservableObject {
       } : nil
     DispatchQueue.global(qos: .userInitiated).async { [self] in
       var last = Date.distantPast
+      var window = ""
       let result = Result {
         try engine.run(
           finalArgs, cwd: base, password: pw, generation: generation, overwrite: onConflict
         ) { chunk in
-          if Date().timeIntervalSince(last) > 0.12 && args.first != "l" {
+          guard args.first != "l" else { return }
+          window.append(chunk)
+          if window.utf8.count > 8192 {
+            window = String(decoding: window.utf8.suffix(8192), as: UTF8.self)
+          }
+          if Date().timeIntervalSince(last) > 0.12 {
             last = Date()
-            let line = String(chunk.suffix(350))
+            let line = window
             DispatchQueue.main.async { self.status = line }
           }
         }
@@ -429,16 +476,38 @@ final class Panel: ObservableObject {
         busy = false
         status = ""
         switch result {
-        case .success(let out): then(out, pw)
+        case .success(let out):
+          if args.first != "l" { lastOperationLog = String(out.suffix(65536)) }
+          then(out, pw)
         case .failure(EngineError.passwordRequired), .failure(EngineError.wrongPassword(_)):
           if let s = self.ask(
             pw.isEmpty ? "Enter password" : "Incorrect password. Try again.", secret: true),
             !s.isEmpty
           {
-            run(args, s, cwd: base, then: then)
+            run(args, s, cwd: base, memory: memory, skip: skip, then: then)
           }
+        case .failure(EngineError.memoryLimit(let required, let allowed)):
+          guard let boundary = args.firstIndex(of: "--"), args.indices.contains(boundary + 1),
+            !args[..<boundary].contains(where: { $0.hasPrefix("-smemx") })
+          else {
+            show(tr("Memory usage limit was exceeded."))
+            return
+          }
+          let batch = memory ?? MemoryBatch()
+          guard
+            let limit = batch.decide(required: required, allowed: allowed, file: args[boundary + 1])
+          else { return }
+          if limit == 0 {
+            skip?()
+            return
+          }
+          var retry = args
+          retry.insert("-smemx\(limit)g", at: 1)
+          run(retry, pw, cwd: base, memory: batch, skip: skip, then: then)
         case .failure(EngineError.cancelled): break
-        case .failure(let e): show(e.localizedDescription)
+        case .failure(let e):
+          lastOperationLog = e.localizedDescription
+          show(e.localizedDescription)
         }
       }
     }
@@ -528,13 +597,14 @@ final class Panel: ObservableObject {
       navigate(inside ? directory : parent(directory), preserve: [old])
     }
   }
-  func open(_ e: Entry, force: Bool = false) {
+  func open(_ e: Entry, force: Bool = false, as type: String? = nil) {
     guard !busy else { return }
     if e.folder {
       if inside { display(e.id + "/") } else { navigate(e.id) }
       return
     }
-    let isArchive = force || archiveExtensions.contains(url(e.name).pathExtension.lowercased())
+    let isArchive =
+      force || type != nil || archiveExtensions.contains(url(e.name).pathExtension.lowercased())
     if inside {
       if !isArchive {
         selection = [e.id]
@@ -544,15 +614,16 @@ final class Panel: ObservableObject {
       let tmp = child(fm.temporaryDirectory.path, UUID().uuidString)
       run(["e", "-spd", "-o" + tmp, "--", archive, e.id], password) { [self] _, _ in
         let path = child(tmp, url(e.name).lastPathComponent)
-        guard fm.fileExists(atPath: path) else {
+        guard (try? fm.attributesOfItem(atPath: path)[.type] as? FileAttributeType) == .typeRegular
+        else {
           message("Cannot open file")
           return
         }
         tempPaths.append(tmp)
-        load(path, nested: e)
+        load(path, nested: e, type: type)
       }
     } else if isArchive {
-      load(e.id)
+      load(e.id, type: type)
     } else {
       NSWorkspace.shared.open(url(e.id))
     }
@@ -577,7 +648,10 @@ final class Panel: ObservableObject {
     sheet = nil
     guard let first = incoming.first else { return }
     let base = parent(first)
-    let paths = incoming.map { parent($0) == base ? "./" + url($0).lastPathComponent : $0 }
+    let absolute = switches.contains("-spf") || switches.contains("-spf2")
+    let paths =
+      absolute
+      ? incoming : incoming.map { parent($0) == base ? "./" + url($0).lastPathComponent : $0 }
     let update = switches.contains(where: { $0.hasPrefix("-u") }) ? [] : ["-up1q1r2x2y2z2w2"]
     let args = ["a", "-bsp1", "-spd"] + update + switches + ["--", path] + paths
     guard fm.fileExists(atPath: path) else {
@@ -599,16 +673,24 @@ final class Panel: ObservableObject {
     }
   }
   func extract(_ dest: String, _ switches: [String], _ pw: String) {
+    samePaneTransfer = false
     sheet = nil
     let files = inside ? [archive] : selected.map(\.id)
+    let batch = MemoryBatch()
     func next(_ remaining: ArraySlice<String>) {
       guard let file = remaining.first else {
         refreshOther?()
-        if !inside && !finderSelection { refresh() }
+        if !batch.skipped.isEmpty {
+          show(tr("Skipped") + ":\n" + batch.skipped.joined(separator: "\n"))
+        } else if !inside && !finderSelection {
+          refresh()
+        }
         return
       }
       run(
-        switches + ["-spd", "-bsp1", "-o" + dest, "--", file] + names, pw.isEmpty ? password : pw
+        switches + [
+          "-spd", "-bsp1", "-o" + ArchiveNaming.outputFolder(dest, for: url(file)), "--", file,
+        ] + names, pw.isEmpty ? password : pw, memory: batch, skip: { next(remaining.dropFirst()) }
       ) { _, _ in next(remaining.dropFirst()) }
     }
     next(files[...])
@@ -619,18 +701,43 @@ final class Panel: ObservableObject {
       return
     }
     let files = inside ? [archive] : selected.map(\.id)
+    let batch = MemoryBatch()
     func next(_ rest: ArraySlice<String>, _ log: String) {
       guard let file = rest.first else {
-        show(tr("No errors") + "\n" + log)
+        show(
+          (batch.skipped.isEmpty
+            ? tr("No errors") : tr("Skipped") + ":\n" + batch.skipped.joined(separator: "\n"))
+            + "\n" + log)
         return
       }
-      run(["t", "-spd", "-bsp1", "--", file] + names, password) { out, _ in
+      run(
+        ["t", "-spd", "-bsp1", "--", file] + names, password, memory: batch,
+        skip: { next(rest.dropFirst(), log) }
+      ) { out, _ in
         next(rest.dropFirst(), log + out)
       }
     }
     next(files[...], "")
   }
-  func remove() {
+  func remove() { remove(permanent: false) }
+  func remove(permanent: Bool) {
+    if permanent && !inside {
+      guard !busy, !loading, !selected.isEmpty else { return }
+      let alert = NSAlert()
+      alert.alertStyle = .warning
+      alert.messageText = tr("Permanently delete the selected items?")
+      alert.informativeText =
+        tr("This cannot be undone.") + "\n" + selected.prefix(5).map(\.id).joined(separator: "\n")
+      alert.addButton(withTitle: tr("Cancel"))
+      let button = alert.addButton(withTitle: tr("Delete"))
+      button.hasDestructiveAction = true
+      guard alert.runModal() == .alertSecondButtonReturn else { return }
+      do { for item in selected { try fm.removeItem(atPath: item.id) } } catch {
+        message(error.localizedDescription)
+      }
+      changed()
+      return
+    }
     guard requireWritable() else { return }
     guard !busy, !loading, !selection.isEmpty, !selected.isEmpty,
       ask(
@@ -640,7 +747,15 @@ final class Panel: ObservableObject {
     if inside {
       run(["d", "-spd", "--", archive] + names, password) { [self] _, _ in changed() }
     } else {
-      do { for e in selected { try fm.trashItem(at: url(e.id), resultingItemURL: nil) } } catch {
+      do {
+        for e in selected {
+          if permanent {
+            try fm.removeItem(at: url(e.id))
+          } else {
+            try fm.trashItem(at: url(e.id), resultingItemURL: nil)
+          }
+        }
+      } catch {
         message(error.localizedDescription)
       }
       changed()
@@ -650,7 +765,7 @@ final class Panel: ObservableObject {
   // skipped member, or unsupported filename could make the extraction incomplete.
   private func moveOut() {
     let ids = names
-    guard !ids.isEmpty, let destination = ask(tr("Move to"), otherDirectory?() ?? directory),
+    guard !ids.isEmpty, let destination = ask(tr("Move to"), transferTarget),
       destination.hasPrefix("/")
     else { return }
     let to = child(destination, url(archive).deletingPathExtension().lastPathComponent)
@@ -692,7 +807,9 @@ final class Panel: ObservableObject {
     }
   }
 
-  func transfer(_ move: Bool) {
+  func transfer(_ move: Bool, samePane: Bool = false) {
+    samePaneTransfer = samePane
+    if samePane, let first = selected.first { selection = [first.id] }
     guard !busy, !loading, !selection.isEmpty, !selected.isEmpty else { return }
     if inside {
       if move { if requireWritable() { moveOut() } } else { sheet = .extract }
@@ -701,9 +818,9 @@ final class Panel: ObservableObject {
     sheet = move ? .moveTo : .copyTo
   }
 
-  func transferFiles(to dest: String, move: Bool) {
+  func transferFiles(to dest: String, move: Bool, inputs: [Entry]? = nil) {
     sheet = nil
-    let picked = selected
+    let picked = inputs ?? selected
     guard !inside, !busy, !loading, !picked.isEmpty, dest.hasPrefix("/") else { return }
     let directoryTarget = dest.hasSuffix("/") || picked.count > 1 || url(dest).hasDirectoryPath
     let generation = engine.generation

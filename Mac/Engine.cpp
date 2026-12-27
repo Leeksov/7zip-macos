@@ -7,6 +7,7 @@
 #include <spawn.h>
 #include <string>
 #include <string_view>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -16,7 +17,7 @@
 struct SZEngine {
     std::mutex job, state;
     pid_t pid = -1;
-    bool paused = false, cancelling = false;
+    bool paused = false, cancelling = false, background = false;
     int interactiveInput = -1;
     uint64_t generation = 0;
 };
@@ -37,6 +38,13 @@ int sz_toggle_pause(SZEngine *engine) {
     if (kill(engine->pid, engine->paused ? SIGCONT : SIGSTOP) == 0)
         engine->paused = !engine->paused;
     return engine->paused;
+}
+
+void sz_set_background(SZEngine *engine, int enabled) {
+    std::lock_guard<std::mutex> lock(engine->state);
+    engine->background = enabled != 0;
+    if (engine->pid > 0)
+        setpriority(PRIO_DARWIN_PROCESS, engine->pid, enabled ? PRIO_DARWIN_BG : 0);
 }
 
 void sz_resume(SZEngine *engine) {
@@ -188,6 +196,7 @@ int sz_run_interactive(SZEngine *engine, uint64_t generation, char *const argv[]
         err = posix_spawn(&child, argv[0], actions, &spawn.attrs, argv, *_NSGetEnviron());
         if (err) return -err;
         engine->pid = child;
+        if (engine->background) setpriority(PRIO_DARWIN_PROCESS, child, PRIO_DARWIN_BG);
         engine->cancelling = false;
         engine->interactiveInput = input.fd[1];
     }

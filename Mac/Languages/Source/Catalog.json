@@ -42,6 +42,9 @@
   "7z and zip support encryption. For gzip, bzip2 and xz choose a single file. Add K, M or G to the volume size. Enter method options separated by spaces, without -m.": {
     "ru": "7z и zip поддерживают шифрование. Для gzip, bzip2 и xz выберите один файл. При разбиении на тома добавьте к размеру K, M или G. Параметры метода вводятся через пробел без префикса -m."
   },
+  "7z and zip support encryption. For gzip, bzip2 and xz choose a single file. Use K, M, G or T for volumes. Separate sizes with spaces, e.g. 10M 100M. The final size repeats. Enter method options separated by spaces, without -m.": {
+    "ru": "Форматы 7z и ZIP поддерживают шифрование. Для gzip, bzip2 и xz выберите один файл. При разбиении на тома укажите единицу размера K, M, G или T. Разделяйте размеры пробелами, например 10M 100M. Последний размер применяется ко всем оставшимся томам. Указывайте параметры метода через пробел без префикса -m."
+  },
   "7zz is missing from this application bundle.": {
     "ru": "Не удалось найти программу 7zz в пакете приложения."
   },
@@ -50,6 +53,9 @@
   },
   "<Folder>": {
     "id": 2320
+  },
+  "A description must fit on one line.": {
+    "ru": "Описание должно помещаться в одну строку."
   },
   "About 7-Zip": {
     "id": 2900
@@ -105,6 +111,20 @@
   "Adding": {
     "id": 3320
   },
+  "Address": {
+    "de": "Adresse",
+    "es": "Dirección",
+    "fr": "Adresse",
+    "id": 1003,
+    "it": "Indirizzo",
+    "ja": "アドレス",
+    "ko": "주소",
+    "pl": "Adres",
+    "pt-br": "Endereço",
+    "ru": "Адрес",
+    "uk": "Адреса",
+    "zh-cn": "地址"
+  },
   "All Files": {
     "id": 4071
   },
@@ -157,6 +177,16 @@
   "Archive format:": {
     "id": 4003
   },
+  "Archive name": {
+    "id": 1004
+  },
+  "Archive size:": {
+    "id": 1044,
+    "ru": "Размер архива:"
+  },
+  "Archive type": {
+    "id": 1020
+  },
   "Archive unpacking was skipped.": {
     "id": 7822
   },
@@ -195,6 +225,9 @@
     "id": 2201
   },
   "Attributes": {
+    "id": 1009
+  },
+  "Attributes:": {
     "id": 1009
   },
   "Auto": {
@@ -294,12 +327,18 @@
   "Calculate checksum": {
     "id": 553
   },
+  "Calculated checksum": {
+    "id": 1046
+  },
   "Calculating checksum": {
     "id": 7500,
     "ru": "Вычисление контрольной суммы"
   },
   "Cancel": {
     "id": 402
+  },
+  "Cannot copy ambiguous archive entries. Extract to a new folder instead.": {
+    "ru": "Пути к некоторым элементам архива совпадают. Извлеките файлы в новую папку."
   },
   "Cannot create folder '{0}'": {
     "id": 3003
@@ -320,6 +359,9 @@
     "uk": "Неможливо показати цю сторінку у вибраному кодуванні.",
     "zh-cn": "无法使用所选编码显示此页。",
     "zh-tw": "無法以所選編碼顯示此頁。"
+  },
+  "Cannot edit this description file without changing its encoding. UTF-8 is required.": {
+    "ru": "Для редактирования файла описаний требуется кодировка UTF-8."
   },
   "Cannot find more than one part of split file": {
     "id": 7405,
@@ -357,8 +399,15 @@
   "Cascaded context menu": {
     "id": 2302
   },
+  "Change Time": {
+    "id": 1098,
+    "ru": "Время изменения"
+  },
   "Change allowed limit for next operations": {
     "id": 7801
+  },
+  "Changes to this copy do not update the archive.": {
+    "ru": "Изменения этой копии не сохраняются в архиве."
   },
   "Characteristics": {
     "id": 1047
@@ -399,6 +448,9 @@
   },
   "Choose a new .exe file for the self-extracting archive.": {
     "ru": "Выберите новый файл .exe для самораспаковывающегося архива."
+  },
+  "Choose a new checksum file.": {
+    "ru": "Выберите новый файл для контрольных сумм."
   },
   "Choose an existing, writable working folder.": {
     "ru": "Выберите существующую рабочую папку с правами на запись."
@@ -455,7 +507,8 @@
     "ru": "Комментарий"
   },
   "Comment:": {
-    "id": 6401
+    "id": 6401,
+    "ru": "Комментарий:"
   },
   "Comment:…": {
     "id": 6401,
@@ -497,6 +550,17 @@
   },
   "Compress to {0} and email": {
     "id": 2330
+  },
+  "Compressed Size": {
+    "ru": "Сжатый размер"
+  },
+  "Compressed size:": {
+    "id": 1008,
+    "ru": "Размер после сжатия:"
+  },
+  "Compressed:": {
+    "id": 1008,
+    "ru": "Сжато:"
   },
   "Compressing": {
     "id": 7602
@@ -561,6 +625,19 @@
   "Copy Link": {
     "id": 1095
   },
+  "Copy Names": {
+    "de": "Namen kopieren",
+    "es": "Copiar nombres",
+    "fr": "Copier les noms",
+    "it": "Copia nomi",
+    "ja": "名前をコピー",
+    "ko": "이름 복사",
+    "pl": "Kopiuj nazwy",
+    "pt-br": "Copiar nomes",
+    "ru": "Копировать имена",
+    "uk": "Копіювати назви",
+    "zh-cn": "复制名称"
+  },
   "Copy Path": {
     "de": "Pfad kopieren",
     "es": "Copiar ruta",
@@ -576,8 +653,24 @@
     "zh-cn": "复制路径",
     "zh-tw": "複製路徑"
   },
+  "Copy Paths": {
+    "de": "Pfade kopieren",
+    "es": "Copiar rutas",
+    "fr": "Copier les chemins",
+    "it": "Copia percorsi",
+    "ja": "パスをコピー",
+    "ko": "경로 복사",
+    "pl": "Kopiuj ścieżki",
+    "pt-br": "Copiar caminhos",
+    "ru": "Копировать пути",
+    "uk": "Копіювати шляхи",
+    "zh-cn": "复制路径"
+  },
   "Copy To…": {
     "id": 546
+  },
+  "Copy into this archive and keep the original files?": {
+    "ru": "Скопировать в архив и сохранить исходные файлы?"
   },
   "Copy to": {
     "id": 6002,
@@ -648,6 +741,9 @@
     "id": 4012,
     "ru": "Создать SFX-архив"
   },
+  "Create descript.ion": {
+    "ru": "Создать descript.ion"
+  },
   "Created": {
     "id": 1010
   },
@@ -661,6 +757,19 @@
   "Current folder": {
     "ru": "Текущая папка"
   },
+  "Cut": {
+    "de": "Ausschneiden",
+    "es": "Cortar",
+    "fr": "Couper",
+    "it": "Taglia",
+    "ja": "カット",
+    "ko": "오려두기",
+    "pl": "Wytnij",
+    "pt-br": "Recortar",
+    "ru": "Вырезать",
+    "uk": "Вирізати",
+    "zh-cn": "剪切"
+  },
   "Dark": {
     "ru": "Тёмная"
   },
@@ -672,6 +781,9 @@
   },
   "Data error in encrypted file '{0}'. Wrong password?": {
     "id": 3703
+  },
+  "Date": {
+    "ru": "Дата"
   },
   "Decompressing": {
     "id": 7603
@@ -747,6 +859,19 @@
   "Deselect…": {
     "id": 604
   },
+  "Desktop": {
+    "de": "Schreibtisch",
+    "es": "Escritorio",
+    "fr": "Bureau",
+    "it": "Scrivania",
+    "ja": "デスクトップ",
+    "ko": "데스크탑",
+    "pl": "Biurko",
+    "pt-br": "Mesa",
+    "ru": "Рабочий стол",
+    "uk": "Робочий стіл",
+    "zh-cn": "桌面"
+  },
   "Destination": {
     "ru": "Назначение"
   },
@@ -756,11 +881,18 @@
   "Details": {
     "id": 703
   },
+  "Details…": {
+    "ru": "Подробности…"
+  },
   "Diagnostic messages": {
     "id": 6602
   },
   "Dictionary": {
     "id": 1018
+  },
+  "Dictionary Size": {
+    "id": 4006,
+    "ru": "Размер словаря"
   },
   "Dictionary size:": {
     "id": 4006
@@ -799,6 +931,19 @@
   },
   "Documents": {
     "id": 7102
+  },
+  "Downloads": {
+    "de": "Downloads",
+    "es": "Descargas",
+    "fr": "Téléchargements",
+    "it": "Download",
+    "ja": "ダウンロード",
+    "ko": "다운로드",
+    "pl": "Pobrane",
+    "pt-br": "Downloads",
+    "ru": "Загрузки",
+    "uk": "Завантаження",
+    "zh-cn": "下载"
   },
   "Edit": {
     "id": 501
@@ -916,6 +1061,9 @@
   "Estimate for the selected method without extra parameters": {
     "ru": "Оценка для выбранного метода без дополнительных параметров"
   },
+  "Everything is Ok": {
+    "ru": "Ошибок нет"
+  },
   "Exit": {
     "id": 557
   },
@@ -994,6 +1142,9 @@
   "Extract files…": {
     "id": 2323
   },
+  "Extract this file first, or use the built-in viewer.": {
+    "ru": "Сначала извлеките файл или откройте его во встроенном просмотрщике."
+  },
   "Extract to": {
     "id": 3401,
     "ru": "Распаковать в"
@@ -1062,9 +1213,15 @@
   "File already exists.": {
     "ru": "Файл уже существует."
   },
+  "File count": {
+    "id": 1032
+  },
   "File list": {
     "id": 703,
     "ru": "Список файлов"
+  },
+  "File name": {
+    "ru": "Имя файла"
   },
   "File too large.": {
     "ru": "Слишком большой файл."
@@ -1141,8 +1298,25 @@
     "zh-cn": "页内查找",
     "zh-tw": "在此頁尋找"
   },
+  "Finder Comment…": {
+    "de": "Finder-Kommentar…",
+    "es": "Comentario de Finder…",
+    "fr": "Commentaire Finder…",
+    "it": "Commento Finder…",
+    "ja": "Finder コメント…",
+    "ko": "Finder 주석…",
+    "pl": "Komentarz Findera…",
+    "pt-br": "Comentário do Finder…",
+    "ru": "Комментарий Finder…",
+    "uk": "Коментар Finder…",
+    "zh-cn": "访达注释…"
+  },
   "Finish editing in the external app, then click OK to update this archive.": {
     "ru": "Завершите редактирование во внешнем приложении и нажмите OK, чтобы обновить архив."
+  },
+  "Flags": {
+    "id": 1047,
+    "ru": "Флаги"
   },
   "Flat View": {
     "id": 731
@@ -1150,6 +1324,9 @@
   "Folder": {
     "id": 1006,
     "ru": "Папка"
+  },
+  "Folder count": {
+    "id": 1031
   },
   "Folder name:": {
     "id": 6302
@@ -1219,6 +1396,10 @@
   "Group": {
     "id": 1026
   },
+  "Group ID": {
+    "id": 1026,
+    "ru": "ID группы"
+  },
   "Hard Link": {
     "id": 7711
   },
@@ -1270,6 +1451,9 @@
   "Host OS": {
     "id": 1023
   },
+  "Host Operating System": {
+    "id": 1023
+  },
   "ID": {
     "id": 1049
   },
@@ -1299,6 +1483,10 @@
   },
   "Info": {
     "id": 7206
+  },
+  "Inode": {
+    "id": 1091,
+    "ru": "Индексный дескриптор"
   },
   "Integrate 7-Zip to shell context menu": {
     "id": 2301
@@ -1364,6 +1552,36 @@
     "zh-cn": "放大文本",
     "zh-tw": "放大文字"
   },
+  "Last Access": {
+    "id": 1011,
+    "ru": "Последний доступ"
+  },
+  "Last operation": {
+    "de": "Letzter Vorgang",
+    "es": "Última operación",
+    "fr": "Dernière opération",
+    "it": "Ultima operazione",
+    "ja": "前回の操作",
+    "ko": "마지막 작업",
+    "pl": "Ostatnia operacja",
+    "pt-br": "Última operação",
+    "ru": "Последняя операция",
+    "uk": "Остання операція",
+    "zh-cn": "上次操作"
+  },
+  "Last operation…": {
+    "de": "Letzter Vorgang…",
+    "es": "Última operación…",
+    "fr": "Dernière opération…",
+    "it": "Ultima operazione…",
+    "ja": "前回の操作…",
+    "ko": "마지막 작업…",
+    "pl": "Ostatnia operacja…",
+    "pt-br": "Última operação…",
+    "ru": "Последняя операция…",
+    "uk": "Остання операція…",
+    "zh-cn": "上次操作…"
+  },
   "Leave archive": {
     "ru": "Выйти из архива"
   },
@@ -1408,6 +1626,9 @@
   "Link from:": {
     "id": 7702
   },
+  "Link target": {
+    "ru": "Цель ссылки"
+  },
   "Link to:": {
     "id": 7703
   },
@@ -1423,6 +1644,9 @@
   },
   "Local Name": {
     "id": 1060
+  },
+  "Long runs repeat batches of 1,000 passes. Copy exports the most recent output.": {
+    "ru": "Длительные тесты выполняются сериями по 1000 проходов. Кнопка «Копировать» копирует результат последней серии."
   },
   "MB": {
     "ru": "МБ"
@@ -1654,6 +1878,9 @@
     "zh-cn": "打开方式",
     "zh-tw": "打開方式"
   },
+  "Open a temporary copy with": {
+    "ru": "Открыть временную копию с помощью"
+  },
   "Open archive": {
     "id": 2322
   },
@@ -1674,6 +1901,9 @@
     "uk": "Відкрити як",
     "zh-cn": "打开为",
     "zh-tw": "開啟為"
+  },
+  "Open folder": {
+    "ru": "Открыть папку"
   },
   "Opening": {
     "id": 3303,
@@ -1706,6 +1936,12 @@
   "Options…": {
     "id": 900
   },
+  "Order:": {
+    "ru": "Порядок:"
+  },
+  "Other": {
+    "ru": "Другое"
+  },
   "Output truncated.": {
     "ru": "Вывод сокращён."
   },
@@ -1721,6 +1957,10 @@
   },
   "Overwrite without prompt": {
     "id": 3422
+  },
+  "Owner ID": {
+    "id": 1025,
+    "ru": "ID владельца"
   },
   "Packed Size": {
     "id": 1008
@@ -1744,6 +1984,19 @@
   "Passwords do not match": {
     "id": 3804,
     "ru": "Пароли не совпадают."
+  },
+  "Paste": {
+    "de": "Einsetzen",
+    "es": "Pegar",
+    "fr": "Coller",
+    "it": "Incolla",
+    "ja": "ペースト",
+    "ko": "붙여넣기",
+    "pl": "Wklej",
+    "pt-br": "Colar",
+    "ru": "Вставить",
+    "uk": "Вставити",
+    "zh-cn": "粘贴"
   },
   "Path": {
     "id": 1003
@@ -1780,6 +2033,22 @@
   },
   "Paused": {
     "id": 447
+  },
+  "Permanently delete the selected items?": {
+    "de": "Ausgewählte Objekte endgültig löschen?",
+    "es": "¿Eliminar definitivamente los elementos seleccionados?",
+    "fr": "Supprimer définitivement les éléments sélectionnés ?",
+    "it": "Eliminare definitivamente gli elementi selezionati?",
+    "ja": "選択した項目を完全に削除しますか？",
+    "ko": "선택한 항목을 영구 삭제할까요?",
+    "pl": "Trwale usunąć zaznaczone elementy?",
+    "pt-br": "Apagar permanentemente os itens selecionados?",
+    "ru": "Удалить выбранные элементы без возможности восстановления?",
+    "uk": "Остаточно видалити вибрані елементи?",
+    "zh-cn": "永久删除所选项目？"
+  },
+  "Permissions": {
+    "ru": "Права доступа"
   },
   "Physical Size": {
     "id": 1044
@@ -1911,8 +2180,24 @@
   "Restart": {
     "id": 443
   },
+  "Restore": {
+    "ru": "Восстановить"
+  },
   "Restore file security": {
     "id": 3431
+  },
+  "Restore folders on launch": {
+    "de": "Ordner beim Start wiederherstellen",
+    "es": "Restaurar carpetas al iniciar",
+    "fr": "Restaurer les dossiers au démarrage",
+    "it": "Ripristina cartelle all’avvio",
+    "ja": "起動時にフォルダを復元",
+    "ko": "시작할 때 폴더 복원",
+    "pl": "Przywróć foldery przy uruchomieniu",
+    "pt-br": "Restaurar pastas ao iniciar",
+    "ru": "Восстанавливать открытые папки при запуске",
+    "uk": "Відновлювати папки під час запуску",
+    "zh-cn": "启动时恢复文件夹"
   },
   "Resulting": {
     "id": 7607
@@ -1934,6 +2219,25 @@
     "uk": "Зберегти зміни?",
     "zh-cn": "保存更改？",
     "zh-tw": "儲存變更？"
+  },
+  "Save…": {
+    "ar": "حفظ…",
+    "cs": "Uložit…",
+    "de": "Sichern…",
+    "es": "Guardar…",
+    "fr": "Enregistrer…",
+    "it": "Salva…",
+    "ja": "保存…",
+    "ko": "저장…",
+    "nl": "Bewaar…",
+    "pl": "Zachowaj…",
+    "pt": "Guardar…",
+    "pt-br": "Salvar…",
+    "ru": "Сохранить…",
+    "tr": "Kaydet…",
+    "uk": "Зберегти…",
+    "zh-cn": "保存…",
+    "zh-tw": "儲存…"
   },
   "Scanning…": {
     "id": 3304
@@ -1974,7 +2278,8 @@
     "id": 6402
   },
   "Select All": {
-    "id": 600
+    "id": 600,
+    "ru": "Выделить все"
   },
   "Select a file": {
     "id": 3014,
@@ -2022,8 +2327,14 @@
   "Select the original Windows 7-Zip module (7z.sfx).": {
     "ru": "Выберите оригинальный модуль для Windows (7z.sfx)."
   },
+  "Selected items": {
+    "ru": "Выбрано элементов"
+  },
   "Select…": {
     "id": 603
+  },
+  "Separate sizes with spaces. The final size repeats.": {
+    "ru": "Разделяйте размеры пробелами. Последний размер применяется ко всем оставшимся томам."
   },
   "Set archive time to latest file time": {
     "id": 4085,
@@ -2085,6 +2396,14 @@
   },
   "Size": {
     "id": 1007
+  },
+  "Size on disk": {
+    "id": 1044,
+    "ru": "На диске"
+  },
+  "Size:": {
+    "id": 1007,
+    "ru": "Размер:"
   },
   "Skip": {
     "ru": "Пропустить"
@@ -2218,6 +2537,9 @@
   "Store symbolic links": {
     "id": 4040
   },
+  "Stream ID": {
+    "ru": "ID потока"
+  },
   "Streams": {
     "id": 1074
   },
@@ -2297,6 +2619,18 @@
   "The archive is open with offset": {
     "id": 3019
   },
+  "The cut files changed. Select them again before moving.": {
+    "ru": "Вырезанные файлы изменились. Выберите их ещё раз перед перемещением."
+  },
+  "The description file changed. Reopen the comment and try again.": {
+    "ru": "Файл описаний изменился. Откройте комментарий заново и повторите попытку."
+  },
+  "The description file exceeds 16 MiB.": {
+    "ru": "Размер файла описаний превышает 16 МиБ."
+  },
+  "The description file is not a regular file.": {
+    "ru": "Файл описаний должен быть обычным файлом."
+  },
   "The file changed on disk. Your edits have not been saved.": {
     "de": "Die Datei wurde auf dem Datenträger geändert. Ihre Änderungen wurden nicht gesichert.",
     "es": "El archivo cambió en el disco. No se guardaron tus cambios.",
@@ -2316,6 +2650,9 @@
   },
   "The file looks like a virus (the file name contains long spaces in name).": {
     "id": 3012
+  },
+  "The final volume size is below 100 KB. This can create many files. Continue?": {
+    "ru": "Последний заданный размер тома меньше 100 КБ. Может быть создано много файлов. Продолжить?"
   },
   "The nested archive has changed. Update the original archive?": {
     "ru": "Вложенный архив изменён. Обновить исходный архив?"
@@ -2361,8 +2698,33 @@
   "There are some data after the end of the payload data": {
     "id": 3726
   },
+  "This archive has duplicate entry names. Extract to a new folder to keep both copies.": {
+    "ru": "В архиве есть элементы с одинаковыми именами. Извлеките файлы в новую папку, чтобы сохранить обе копии."
+  },
+  "This cannot be undone.": {
+    "de": "Dies kann nicht rückgängig gemacht werden.",
+    "es": "Esta acción no se puede deshacer.",
+    "fr": "Cette action est irréversible.",
+    "it": "L’operazione è irreversibile.",
+    "ja": "この操作は取り消せません。",
+    "ko": "이 작업은 취소할 수 없습니다.",
+    "pl": "Tej czynności nie można cofnąć.",
+    "pt-br": "Esta ação não pode ser desfeita.",
+    "ru": "Это действие нельзя отменить.",
+    "uk": "Цю дію не можна скасувати.",
+    "zh-cn": "此操作无法撤销。"
+  },
   "This format does not support encryption. Choose 7z or zip or remove the password.": {
     "ru": "Этот формат не поддерживает шифрование. Выберите 7z или zip либо удалите пароль."
+  },
+  "This name cannot be represented in descript.ion.": {
+    "ru": "Это имя нельзя сохранить в descript.ion."
+  },
+  "This selection has ambiguous archive paths.": {
+    "ru": "Некоторые выбранные элементы имеют одинаковые пути в архиве."
+  },
+  "This view is read-only. Reopen the archive with automatic format detection.": {
+    "ru": "В этом режиме доступно только чтение. Откройте архив заново с автоматическим определением формата."
   },
   "Time": {
     "id": 4080
@@ -2449,6 +2811,9 @@
   "Unpack Size": {
     "id": 1078
   },
+  "Unreadable items": {
+    "ru": "Недоступные элементы"
+  },
   "Unsorted": {
     "id": 730
   },
@@ -2487,6 +2852,9 @@
     "zh-cn": "更新压缩包？",
     "zh-tw": "更新壓縮檔？"
   },
+  "Update descript.ion": {
+    "ru": "Обновить descript.ion"
+  },
   "Update mode:": {
     "id": 4002
   },
@@ -2495,6 +2863,12 @@
   },
   "Updating": {
     "id": 3321
+  },
+  "Use Move To (F6) to extract entries and confirm their removal from the archive.": {
+    "ru": "Выберите «Переместить в» (F6), чтобы извлечь файлы и подтвердить их удаление из архива."
+  },
+  "Use Shift with the arrow keys to select a range, Space to toggle and Insert to mark and advance.": {
+    "ru": "Нажимайте Shift со стрелками для выбора диапазона. Пробел меняет выделение, Insert выделяет элемент и перемещает курсор дальше."
   },
   "Use for removable drives only": {
     "id": 2405

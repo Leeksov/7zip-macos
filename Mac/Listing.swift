@@ -39,6 +39,8 @@ enum ListingIcons {
 struct ListingMetadata: Sendable {
   var created: Date?
   var accessed: Date?
+  var createdNS: Int?
+  var accessedNS: Int?
   var comment: String?
   var files: Int?
   var folders: Int?
@@ -57,9 +59,14 @@ struct ListingMetadata: Sendable {
     let url = URL(fileURLWithPath: path)
     switch group {
     case "dates":
-      let dates = try? url.resourceValues(forKeys: [.creationDateKey, .contentAccessDateKey])
-      return Self(created: dates?.creationDate, accessed: dates?.contentAccessDate)
+      var attrs = stat()
+      guard lstat(path, &attrs) == 0 else { return Self() }
+      return Self(
+        created: Date(timeIntervalSince1970: Double(attrs.st_birthtimespec.tv_sec)),
+        accessed: Date(timeIntervalSince1970: Double(attrs.st_atimespec.tv_sec)),
+        createdNS: attrs.st_birthtimespec.tv_nsec, accessedNS: attrs.st_atimespec.tv_nsec)
     case "comment":
+      if let comment = Sidecar.comment(for: path) { return Self(comment: comment) }
       guard let item = MDItemCreate(nil, path as CFString),
         let comment = MDItemCopyAttribute(item, kMDItemFinderComment) as? String,
         !comment.isEmpty
@@ -98,8 +105,8 @@ struct ListingMetadata: Sendable {
       return ascending ? lhs < rhs : lhs > rhs
     }
     switch key {
-    case "created": return less(created, other.created)
-    case "accessed": return less(accessed, other.accessed)
+    case "created": return less(created, other.created) ?? less(createdNS, other.createdNS)
+    case "accessed": return less(accessed, other.accessed) ?? less(accessedNS, other.accessedNS)
     case "files": return less(files, other.files)
     case "folders": return less(folders, other.folders)
     case "comment":
@@ -112,6 +119,36 @@ struct ListingMetadata: Sendable {
   }
 }
 
+/// Only recognized property names get columns. In particular a crafted string
+/// in a member name cannot add arbitrary cells to a table or preference keys.
+enum ArchiveColumns {
+  static let prefix = "archive."
+  static let fields = [
+    "Encrypted", "Method", "Block", "Created", "Accessed", "Comment", "Host OS", "Version",
+    "Characteristics", "Offset", "Volume Index", "Solid", "Dictionary Size", "Headers Size",
+    "Physical Size", "Virtual Size", "Virtual Address", "CPU", "User", "Group", "Mode",
+    "Symbolic Link", "Hard Link", "Links", "Stream ID", "ID", "SHA-1", "SHA-256", "Type",
+    "Extension", "Code Page", "Cluster Size", "File System", "Short Name", "Change Time",
+    "Alternate Stream", "Position", "Unpack Size", "Last Access", "Volumes", "Flags", "Checksum",
+  ]
+  static let numbers: Set<String> = [
+    "Offset", "Block", "Volume Index", "Version", "Dictionary Size", "Headers Size",
+    "Physical Size",
+    "Virtual Size", "Virtual Address", "Links", "Stream ID", "ID", "Code Page", "Cluster Size",
+    "Unpack Size", "Position", "Volumes",
+  ]
+  static let dates: Set<String> = ["Created", "Accessed", "Change Time", "Last Access"]
+  static func width(_ field: String) -> CGFloat {
+    if dates.contains(field) { return 162 }
+    if ["Encrypted", "Block", "Version", "Solid"].contains(field) { return 83 }
+    return 125
+  }
+  static func key(_ sort: String) -> String? {
+    guard sort.hasPrefix(prefix) else { return nil }
+    return String(sort.dropFirst(prefix.count))
+  }
+}
+
 struct ListingOrder: Equatable, Sendable {
   var key: String = "name"
   var ascending = true
@@ -119,6 +156,7 @@ struct ListingOrder: Equatable, Sendable {
   var metadataGroup: String? { ListingMetadata.group(key) }
 
   static func property(_ preference: String, archive: Bool = false) -> String {
+    if !archive && preference.hasPrefix(ArchiveColumns.prefix) { return "name" }
     if archive && ListingMetadata.group(preference) != nil { return "name" }
     switch preference {
     case "type": return "extension"
@@ -141,6 +179,8 @@ struct ListingOrder: Equatable, Sendable {
   /// Keep folders together regardless of the direction used for the selected property.
   func sorted(_ rows: [Entry], metadata: [String: ListingMetadata] = [:]) throws -> [Entry] {
     guard key != "unsorted" else { return rows }
+    let field = ArchiveColumns.key(key)
+    let numeric = field.map(ArchiveColumns.numbers.contains) ?? false
     var comparisons = 0
     var extensions = [String: String]()
     if key == "extension" {
@@ -160,10 +200,24 @@ struct ListingOrder: Equatable, Sendable {
       }
       let x = ascending ? a : b
       let y = ascending ? b : a
+      if let field {
+        let lhs = x.metadata[field] ?? ""
+        let rhs = y.metadata[field] ?? ""
+        if lhs != rhs {
+          if lhs.isEmpty || rhs.isEmpty { return ascending ? !lhs.isEmpty : lhs.isEmpty }
+          if numeric, let l = UInt64(lhs), let r = UInt64(rhs), l != r { return l < r }
+          let cmp = lhs.localizedStandardCompare(rhs)
+          if cmp != .orderedSame { return cmp == .orderedAscending }
+        }
+      }
       switch key {
       case "size" where x.size != y.size: return x.size < y.size
       case "packed" where x.packed != y.packed: return x.packed < y.packed
-      case "modified" where x.modified != y.modified: return x.modified < y.modified
+      case "modified":
+        let lhs = x.metadata["Modified"] ?? x.modified
+        let rhs = y.metadata["Modified"] ?? y.modified
+        if lhs != rhs { return lhs < rhs }
+        return x.name.localizedStandardCompare(y.name) == .orderedAscending
       case "attributes" where x.attributes != y.attributes: return x.attributes < y.attributes
       case "crc" where x.crc != y.crc: return x.crc < y.crc
       case "extension" where extensions[x.id] != extensions[y.id]:
@@ -219,6 +273,7 @@ struct Listing: NSViewRepresentable {
   @AppStorage("singleClick") private var singleClick = false
   @AppStorage("alternativeSelection") private var alternativeSelection = false
   @AppStorage("sortKey") private var sortKey = "name"
+  @AppStorage("timeUTC") private var timeUTC = false
   @AppStorage("timeFormat") private var timeFormat = "second"
 
   private static let extras = ["created", "comment", "folders", "files", "accessed"]
@@ -229,6 +284,10 @@ struct Listing: NSViewRepresentable {
     ("files", "Files", 72), ("accessed", "Accessed", 154),
   ]
 
+  private func storedWidth(_ key: String, default fallback: CGFloat) -> CGFloat {
+    let saved = UserDefaults.standard.double(forKey: "columnWidth." + key)
+    return saved >= 46 && saved <= 8192 ? CGFloat(saved) : fallback
+  }
   func makeCoordinator() -> Coordinator { Coordinator(self) }
 
   func makeNSView(context: Context) -> NSScrollView {
@@ -249,12 +308,16 @@ struct Listing: NSViewRepresentable {
     table.usesAutomaticRowHeights = false
     table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
     table.focusRingType = .none
+    table.setAccessibilityHelp(
+      tr(
+        "Use Shift with the arrow keys to select a range, Space to toggle and Insert to mark and advance."
+      ))
     table.setDraggingSourceOperationMask(.copy, forLocal: false)
     for (key, title, width) in Self.columns {
       let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
       column.headerCell = DetailHeader(textCell: tr(title))
       column.minWidth = key == "name" ? 114 : 48
-      column.width = width
+      column.width = storedWidth(key, default: width)
       column.resizingMask =
         key == "name" ? [.autoresizingMask, .userResizingMask] : [.userResizingMask]
       column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: true)
@@ -372,6 +435,63 @@ struct Listing: NSViewRepresentable {
   final class FileTable: NSTableView {
     weak var controller: Coordinator?
 
+    // In alternative selection mode the keyboard caret may point to a row
+    // without changing the set of marked files.
+    var caret = -1 {
+      didSet {
+        for row in [oldValue, caret] where row >= 0 && row < numberOfRows {
+          setNeedsDisplay(rect(ofRow: row))
+        }
+      }
+    }
+    private var rangeAnchor = -1
+    private var marking = false
+    var focusRow: Int { caret >= 0 && caret < numberOfRows ? caret : selectedRow }
+    func resetCaret() {
+      caret = -1
+      rangeAnchor = -1
+    }
+    override func draw(_ dirtyRect: NSRect) {
+      super.draw(dirtyRect)
+      if caret >= 0 && caret < numberOfRows, window?.firstResponder === self {
+        NSColor.keyboardFocusIndicatorColor.setStroke()
+        NSBezierPath(rect: rect(ofRow: caret).insetBy(dx: 0.5, dy: 0.5)).stroke()
+      }
+    }
+    private func moveCaret(to row: Int) {
+      guard numberOfRows > 0 else { return }
+      caret = max(0, min(row, numberOfRows - 1))
+      scrollRowToVisible(caret)
+      NSAccessibility.post(element: self, notification: .focusedUIElementChanged)
+    }
+    private func markFocused(advance: Bool, offset: Int) {
+      guard numberOfRows > offset else { return }
+      let current = focusRow < 0 ? offset : focusRow
+      rangeAnchor = -1
+      if current >= offset {
+        marking = true
+        if isRowSelected(current) {
+          deselectRow(current)
+        } else {
+          selectRowIndexes([current], byExtendingSelection: true)
+        }
+        marking = false
+      }
+      moveCaret(to: current + (advance ? 1 : 0))
+    }
+    private func selectRange(to target: Int, offset: Int) {
+      guard numberOfRows > offset else { return }
+      if rangeAnchor < offset { rangeAnchor = max(offset, focusRow) }
+      let end = min(numberOfRows - 1, max(offset, target))
+      marking = true
+      selectRowIndexes(
+        IndexSet(integersIn: min(end, rangeAnchor)...max(end, rangeAnchor)),
+        byExtendingSelection: false)
+      marking = false
+      moveCaret(to: end)
+    }
+    func changedSelection() { if !marking { resetCaret() } }
+
     override func becomeFirstResponder() -> Bool {
       let result = super.becomeFirstResponder()
       if result { controller?.owner.activate() }
@@ -379,6 +499,7 @@ struct Listing: NSViewRepresentable {
     }
 
     override func mouseDown(with event: NSEvent) {
+      resetCaret()
       controller?.owner.activate()
       if controller?.owner.alternativeSelection == true,
         event.clickCount == 1,
@@ -392,6 +513,7 @@ struct Listing: NSViewRepresentable {
           } else {
             selectRowIndexes([index], byExtendingSelection: true)
           }
+          moveCaret(to: index)
           if controller?.owner.singleClick == true { controller?.enter(index) }
           return
         }
@@ -400,6 +522,7 @@ struct Listing: NSViewRepresentable {
     }
 
     override func rightMouseDown(with event: NSEvent) {
+      resetCaret()
       controller?.owner.activate()
       window?.makeFirstResponder(self)
       let index = row(at: convert(event.locationInWindow, from: nil))
@@ -431,7 +554,43 @@ struct Listing: NSViewRepresentable {
           return
         }
       }
+      let plain = event.modifierFlags.intersection([.command, .control, .option]).isEmpty
+      let code = event.keyCode
+      if plain, [125, 126, 115, 119, 116, 121].contains(code), numberOfRows > 0 {
+        let step = max(1, rows(in: visibleRect).length - 1)
+        let current = focusRow >= 0 ? focusRow : controller.offset
+        let target: Int
+        switch code {
+        case 115: target = 0
+        case 119: target = numberOfRows - 1
+        case 116: target = current - step
+        case 121: target = current + step
+        default: target = current + (code == 125 ? 1 : -1)
+        }
+        if event.modifierFlags.contains(.shift) {
+          selectRange(to: target, offset: controller.offset)
+          return
+        }
+        if controller.owner.alternativeSelection {
+          rangeAnchor = -1
+          moveCaret(to: target)
+          return
+        }
+        if caret >= 0 {
+          resetCaret()
+          let next = max(0, min(numberOfRows - 1, target))
+          selectRowIndexes([next], byExtendingSelection: false)
+          scrollRowToVisible(next)
+          return
+        }
+      }
       switch event.keyCode {
+      case 114, 49:
+        if plain && !event.modifierFlags.contains(.shift) {
+          markFocused(advance: code == 114, offset: controller.offset)
+        } else {
+          super.keyDown(with: event)
+        }
       case 69 where event.modifierFlags.contains(.shift): selectAll(nil)
       case 78 where event.modifierFlags.contains(.shift): deselectAll(nil)
       case 67:
@@ -444,8 +603,8 @@ struct Listing: NSViewRepresentable {
         let row = event.keyCode == 115 ? 0 : max(0, numberOfRows - 1)
         selectRowIndexes([row], byExtendingSelection: false)
         scrollRowToVisible(row)
-      case 36, 76: controller.enter(selectedRow)
-      case 125 where command: controller.enter(selectedRow)
+      case 36, 76: controller.enter(focusRow)
+      case 125 where command: controller.enter(focusRow)
       case 126 where command: controller.owner.up()
       case 51 where command, 117:
         if !controller.owner.selection.isEmpty { controller.owner.remove() }
@@ -473,6 +632,8 @@ struct Listing: NSViewRepresentable {
     var offset = 1
     private var lastSort: String?
     private var lastFormat: String?
+    private var lastUTC = false
+    private var archiveFields = Set<String>()
     private var lastIcons: Bool?
     private var lastFullRow: Bool?
     private var visibleArchive: Bool?
@@ -487,14 +648,59 @@ struct Listing: NSViewRepresentable {
       return f
     }
     private func date(_ string: String) -> String {
-      switch lastFormat {
-      case "date": return String(string.prefix(10))
-      case "minute": return String(string.prefix(16))
-      case "utc":
-        guard let value = local.date(from: string) else { return string }
-        return utc.string(from: value)
-      default: return string
+      let seconds = String(string.prefix(19))
+      var result = seconds
+      if lastUTC || lastFormat == "utc", let value = local.date(from: seconds) {
+        result = utc.string(from: value)
       }
+      switch lastFormat {
+      case "date": return String(result.prefix(10))
+      case "minute": return String(result.prefix(16))
+      case "seven", "nano":
+        let fraction = string.dropFirst(19)
+        if fraction.first == "." {
+          let count = lastFormat == "seven" ? 7 : 9
+          let digits = fraction.dropFirst().prefix(while: { $0.isNumber }).prefix(count)
+          if !digits.isEmpty { result += "." + digits }
+        }
+        return result
+      default: return result
+      }
+    }
+
+    /// Build archive-specific columns only when a source presents a property.
+    /// Never traverse a member path via URLResourceValues or Spotlight.
+    private func prepareColumns(_ table: NSTableView, rows: [Entry]) {
+      archiveFields.removeAll(keepingCapacity: true)
+      guard owner.archive else { return }
+      for item in rows { archiveFields.formUnion(item.metadata.keys) }
+      for field in ArchiveColumns.fields where archiveFields.contains(field) {
+        let key = ArchiveColumns.prefix + field
+        let identifier = NSUserInterfaceItemIdentifier(key)
+        if table.tableColumns.contains(where: { $0.identifier == identifier }) { continue }
+        let column = NSTableColumn(identifier: identifier)
+        column.headerCell = DetailHeader(textCell: tr(field))
+        column.minWidth = 46
+        column.width = owner.storedWidth(key, default: ArchiveColumns.width(field))
+        column.resizingMask = .userResizingMask
+        column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: true)
+        if ArchiveColumns.numbers.contains(field) { column.headerCell.alignment = .right }
+        table.addTableColumn(column)
+        let item = table.headerView?.menu?.addItem(
+          withTitle: column.title, action: #selector(toggleColumn(_:)), keyEquivalent: "")
+        item?.target = self
+        item?.representedObject = column
+      }
+    }
+
+    func tableViewColumnDidResize(_ notification: Notification) {
+      // Ignore layout passes and automatic name-column growth on window resize.
+      guard !syncing, let event = NSApp.currentEvent,
+        event.type == .leftMouseDragged || event.type == .leftMouseUp,
+        let column = notification.userInfo?["NSTableColumn"] as? NSTableColumn
+      else { return }
+      UserDefaults.standard.set(
+        Double(column.width), forKey: "columnWidth." + column.identifier.rawValue)
     }
 
     @objc func toggleColumn(_ sender: NSMenuItem) {
@@ -531,9 +737,12 @@ struct Listing: NSViewRepresentable {
       language = code
       table.setAccessibilityLabel(tr("File list"))
       for column in table.tableColumns {
-        guard let spec = Listing.columns.first(where: { $0.key == column.identifier.rawValue })
+        let key = column.identifier.rawValue
+        guard
+          let raw = ArchiveColumns.key(key)
+            ?? Listing.columns.first(where: { $0.key == key })?.title
         else { continue }
-        let title = tr(spec.title)
+        let title = tr(raw)
         if title != column.title {
           column.title = title
           table.headerView?.needsDisplay = true
@@ -547,10 +756,12 @@ struct Listing: NSViewRepresentable {
       activeTable = table
       let newOffset = value.showParent ? 1 : 0
       let redraw =
-        offset != newOffset || lastFormat != value.timeFormat || lastIcons != value.realIcons
+        lastUTC != value.timeUTC || offset != newOffset || lastFormat != value.timeFormat
+        || lastIcons != value.realIcons
         || lastFullRow != value.fullRow
       offset = newOffset
       lastFormat = value.timeFormat
+      lastUTC = value.timeUTC
       lastIcons = value.realIcons
       lastFullRow = value.fullRow
       let grid: NSTableView.GridLineStyle =
@@ -561,14 +772,20 @@ struct Listing: NSViewRepresentable {
       owner = value
       syncing = true
       defer { syncing = false }
-      if visibleArchive != value.archive || languageChanged {
+      if reload { prepareColumns(table, rows: value.rows) }
+      if visibleArchive != value.archive || languageChanged || reload {
         visibleArchive = value.archive
         for item in table.headerView?.menu?.items ?? [] {
           guard let column = item.representedObject as? NSTableColumn else { continue }
           let key = column.identifier.rawValue
-          let applicable =
-            Listing.extras.contains(key)
-            ? !value.archive : (!["packed", "crc"].contains(key) || value.archive)
+          let applicable: Bool
+          if let field = ArchiveColumns.key(key) {
+            applicable = value.archive && archiveFields.contains(field)
+          } else if Listing.extras.contains(key) {
+            applicable = !value.archive
+          } else {
+            applicable = !["packed", "crc"].contains(key) || value.archive
+          }
           let visible =
             UserDefaults.standard.object(forKey: "column." + key) as? Bool ?? (key != "accessed")
           column.isHidden = !applicable || !visible
@@ -577,7 +794,12 @@ struct Listing: NSViewRepresentable {
           item.state = column.isHidden ? .off : .on
         }
       }
-      let resort = lastSort != value.sortKey || changedSource
+      let obsolete =
+        reload
+        && (table.sortDescriptors.first?.key.flatMap(ArchiveColumns.key).map {
+          !archiveFields.contains($0)
+        } ?? false)
+      let resort = lastSort != value.sortKey || changedSource || obsolete
       if resort {
         lastSort = value.sortKey
         table.sortDescriptors = [
@@ -589,9 +811,11 @@ struct Listing: NSViewRepresentable {
       if reload || resort {
         sort(table, newFolder: reload)
       } else if redraw {
+        (table as? FileTable)?.resetCaret()
         table.reloadData()
         restoreSelection(table)
       } else if displayedSelection != value.selection {
+        (table as? FileTable)?.resetCaret()
         restoreSelection(table)
         if let first = table.selectedRowIndexes.first {
           table.scrollRowToVisible(first)
@@ -636,6 +860,7 @@ struct Listing: NSViewRepresentable {
     func tableViewSelectionDidChange(_ notification: Notification) {
       guard !syncing, let table = notification.object as? NSTableView else { return }
       owner.activate()
+      (table as? FileTable)?.changedSelection()
       let ids = selectedIDs(table)
       displayedSelection = ids
       if owner.selection != ids { owner.selection = ids }
@@ -679,6 +904,7 @@ struct Listing: NSViewRepresentable {
       syncing = true
       defer { syncing = previous }
       items = list
+      (table as? FileTable)?.resetCaret()
       table.reloadData()
       restoreSelection(table)
       if let first = table.selectedRowIndexes.first {
@@ -784,8 +1010,9 @@ struct Listing: NSViewRepresentable {
       switch key {
       case "created", "accessed":
         guard let timestamp = key == "created" ? value.created : value.accessed else { return "" }
-        return lastFormat == "utc"
-          ? utc.string(from: timestamp) : date(local.string(from: timestamp))
+        let ns = key == "created" ? value.createdNS : value.accessedNS
+        let fraction = ns.map { String(format: ".%09d", $0) } ?? ""
+        return date(local.string(from: timestamp) + fraction)
       case "files": return value.files.map(String.init) ?? ""
       case "folders": return value.folders.map(String.init) ?? ""
       case "comment": return value.comment ?? ""
@@ -819,7 +1046,9 @@ struct Listing: NSViewRepresentable {
               let cell = table.view(atColumn: col, row: target, makeIfNecessary: false)
                 as? NSTableCellView
             {
-              cell.textField?.stringValue = self.render(loaded, key: field)
+              let text = self.render(loaded, key: field)
+              cell.textField?.stringValue = text
+              cell.setAccessibilityValue(text)
             }
           }
         }
@@ -850,15 +1079,30 @@ struct Listing: NSViewRepresentable {
         switch key {
         case "size": value = file.folder && file.size == 0 ? "" : formatted(file.size)
         case "packed": value = file.folder && file.packed == 0 ? "" : formatted(file.packed)
-        case "modified": value = date(file.modified)
+        case "modified": value = date(file.metadata["Modified"] ?? file.modified)
         case "created", "comment", "folders", "files", "accessed":
-          if !owner.archive { value = metadata(file, key: key) }
+          if !owner.archive {
+            if let exact = file.metadata[key == "created" ? "Created" : "Accessed"],
+              key == "created" || key == "accessed"
+            {
+              value = date(exact)
+            } else {
+              value = metadata(file, key: key)
+            }
+          }
         case "attributes": value = file.attributes
         case "crc": value = file.crc
-        default: break
+        default:
+          if owner.archive, let field = ArchiveColumns.key(key), let raw = file.metadata[field] {
+            value = ArchiveColumns.dates.contains(field) ? date(raw) : raw
+          }
         }
       }
-      if cell.textField?.stringValue != value { cell.textField?.stringValue = value }
+      if cell.textField?.stringValue != value {
+        cell.textField?.stringValue = value
+        cell.setAccessibilityLabel(column.title)
+        cell.setAccessibilityValue(value)
+      }
       return cell
     }
   }
@@ -877,7 +1121,9 @@ struct Listing: NSViewRepresentable {
       let label = NSTextField(labelWithString: "")
       label.font = .systemFont(ofSize: 12)
       label.lineBreakMode = .byTruncatingTail
-      label.alignment = ["size", "packed", "folders", "files"].contains(key) ? .right : .left
+      let numeric = ArchiveColumns.key(key).map(ArchiveColumns.numbers.contains) ?? false
+      label.alignment =
+        numeric || ["size", "packed", "folders", "files"].contains(key) ? .right : .left
       let inset: CGFloat = key == "name" ? 21 : 1
       label.frame = NSRect(x: inset, y: 1, width: column.width - inset - 2, height: 17)
       label.autoresizingMask = [.width]

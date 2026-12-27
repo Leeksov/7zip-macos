@@ -4,13 +4,30 @@ enum EngineError: LocalizedError {
   case passwordRequired
   case wrongPassword(String)
   case cancelled
+  case memoryLimit(required: Int, allowed: Int)
   case failed(String)
+  static func memoryReport(_ output: String) -> EngineError? {
+    guard output.contains("ERROR: Memory usage limit was exceeded.") else { return nil }
+    let lines = output.split(whereSeparator: \.isNewline)
+    func amount(_ label: String) -> Int? {
+      guard let line = lines.last(where: { $0.hasSuffix(label) }),
+        let token = line.split(whereSeparator: \.isWhitespace).first
+      else { return nil }
+      return Int(token)
+    }
+    guard let required = amount("GB : required memory usage size"),
+      let allowed = amount("GB : allowed memory usage limit"), required > 0, allowed >= 0
+    else { return nil }
+    return .memoryLimit(required: required, allowed: allowed)
+  }
 
   var errorDescription: String? {
     switch self {
     case .passwordRequired: return tr("Enter password.")
     case .wrongPassword(let log): return tr("Wrong password or damaged archive.") + "\n" + log
     case .cancelled: return tr("Operation cancelled.")
+    case .memoryLimit(let required, let allowed):
+      return tr("Memory usage limit was exceeded.") + " (\(required) GB / \(allowed) GB)"
     case .failed(let reason): return reason
     }
   }
@@ -41,6 +58,7 @@ final class Engine: @unchecked Sendable {
   deinit { sz_free(handle) }
   func cancel() { sz_cancel(handle) }
   func togglePause() -> Bool { sz_toggle_pause(handle) != 0 }
+  func setBackground(_ enabled: Bool) { sz_set_background(handle, enabled ? 1 : 0) }
   func resumeIfPaused() { sz_resume(handle) }
 
   var generation: UInt64 { sz_generation(handle) }
@@ -84,7 +102,7 @@ final class Engine: @unchecked Sendable {
     if extract {
       let end = args.firstIndex(of: "--") ?? args.endIndex
       let testOptions = args[1..<end].filter {
-        !$0.hasPrefix("-") || $0.hasPrefix("-t")
+        !$0.hasPrefix("-") || $0.hasPrefix("-t") || $0.hasPrefix("-smemx")
       }
       _ = try run(
         ["t", "-bsp1", "-spd"] + testOptions + Array(args[end...]),
@@ -94,7 +112,8 @@ final class Engine: @unchecked Sendable {
     var arguments = args
     let prefs = UserDefaults.standard
     if prefs.bool(forKey: "largePages") { arguments.insert("-slp", at: 1) }
-    if ["x", "e", "t"].contains(command), prefs.bool(forKey: "limitMemory") {
+    let hasLimit = args.prefix(while: { $0 != "--" }).contains(where: { $0.hasPrefix("-smemx") })
+    if ["x", "e", "t"].contains(command), prefs.bool(forKey: "limitMemory"), !hasLimit {
       let gb = max(1, prefs.integer(forKey: "memoryGB"))
       arguments.insert("-smemx\(gb)g", at: 1)
     }
@@ -148,6 +167,7 @@ final class Engine: @unchecked Sendable {
     if code < 0 {
       throw EngineError.failed(tr("Could not start 7zz.") + " " + String(cString: strerror(-code)))
     }
+    if command == "t", let error = EngineError.memoryReport(log) { throw error }
     let detail = String(log.suffix(4500))
     let prompted = log.hasPrefix(prompt + "\n") || log.contains("\n" + prompt + "\n")
     if prompted, password.isEmpty { throw EngineError.passwordRequired }

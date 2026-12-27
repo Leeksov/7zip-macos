@@ -6,6 +6,7 @@ import SwiftUI
 struct Entry: Identifiable, Hashable {
   let id: String, name: String, folder: Bool, size: Int64, packed: Int64, modified: String,
     attributes: String, crc: String
+  var metadata: [String: String] = [:]
 }
 
 @MainActor

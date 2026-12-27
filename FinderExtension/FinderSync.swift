@@ -150,8 +150,8 @@ final class FinderSync: FIFinderSync {
       if section.items.last?.isSeparatorItem == false { section.addItem(.separator()) }
     }
     let single = urls.count == 1
-    let base =
-      single ? first.lastPathComponent : first.deletingLastPathComponent().lastPathComponent
+    let base = ArchiveNaming.display(ArchiveNaming.base(urls))
+    let hashBase = ArchiveNaming.display(ArchiveNaming.base(urls, hash: true))
     let directories = urls.contains(where: { $0.hasDirectoryPath })
     let sameParent = urls.allSatisfy {
       $0.deletingLastPathComponent() == first.deletingLastPathComponent()
@@ -161,18 +161,21 @@ final class FinderSync: FIFinderSync {
       if single { add(tr("Open archive", "Open archive"), "open") }
       if single && !options.disabled.contains("as") {
         let types = submenu(tr("Open archive", "Open archive"), in: sub)
-        for (name, cmd) in [
-          ("*", "all"), ("#", "parser"), ("#:e", "exe"), ("7z", "7z"), ("zip", "zip"),
-          ("cab", "cab"), ("rar", "rar"),
-        ] {
-          add(name, "as-" + cmd, to: types)
+        // The Windows Open As submenu retains auto-detection when the
+        // standalone Open command is turned off.
+        if options.disabled.contains("open") {
+          let auto = types.addItem(
+            withTitle: tr("Open archive", "Open archive"), action: #selector(invoke(_:)),
+            keyEquivalent: "")
+          auto.tag = 1
+          auto.target = self
         }
+        for (name, cmd) in ArchiveNaming.openTypes { add(name, cmd, to: types) }
         if !options.cascade { sub.items.last?.image = icon }
       }
       add(tr("Extract", "Extract") + "…", "extract")
       add(tr("Extract Here", "Extract Here"), "here")
-      let stem = first.deletingPathExtension().lastPathComponent
-      let dir = single ? stem + (stem == first.lastPathComponent ? "~" : "") : "*"
+      let dir = single ? ArchiveNaming.display(ArchiveNaming.folder(first)) : "*"
       add(
         tr("Extract to:", "Extract to:").trimmingCharacters(in: CharacterSet(charactersIn: ": "))
           + " “" + dir + "/”", "folder")
@@ -206,7 +209,7 @@ final class FinderSync: FIFinderSync {
       }
       add("*", "hash", to: checksum)
       if sameParent || !directories { checksum.addItem(.separator()) }
-      if sameParent { add("SHA-256 → “" + base + ".sha256”", "sha256-file", to: checksum) }
+      if sameParent { add("SHA-256 → “" + hashBase + ".sha256”", "sha256-file", to: checksum) }
       if !directories {
         add(
           tr("Calculate checksum", "Checksum") + " · " + tr("Test", "Test"), "checksum-test",
