@@ -6,20 +6,27 @@ Build with `./build.sh` first. The tests use the executable bundled in the app. 
 
 | Command | Coverage | Local result on Apple Silicon |
 | --- | --- | --- |
-| `./Tests/test.sh` | Compression settings, Unicode names, encryption, overwrite rules, volumes, checksums, damaged input, archive updates and cancellation | 98 passed |
-| `./Tests/actions.sh` | File manager operations, hidden files, multi-folder selections, digest values, file URL pasteboards navigation failures, drag promises, conflicts and transfers | 36 passed |
+| `./Tests/test.sh` | Compression settings, Unicode names, encryption, overwrite rules, volumes, checksums, damaged input, archive updates and cancellation | 99 passed |
+| `./Tests/actions.sh` | File manager operations, hidden files, multi-folder selections, digest values, file URL pasteboards navigation failures, drag promises, conflicts and transfers | 40 passed |
 | `./Tests/Finder.sh` | Finder Sync menu construction and selectors, URL routing, cascaded and flat menus, format selection and email attachments | 31 routes, 200 suffixes |
 | `./Tests/Overwrite.sh` | Plain ZIP, AES ZIP and both 7z header modes with single-character passwords, skip, replace, rename, pause and cancellation | 32 passed |
 | `./Tests/Editor.sh` | Text encodings, save conflicts, paging, byte boundaries and hex view | Passed |
 | `./Tests/Volumes.sh` | Numbered and alphabetic suffixes, missing parts, existing outputs and rollover | Passed |
 | `./Tests/Listing.sh` | Metadata values, background sorting, selection and column visibility | Passed |
-| `./Tests/Refresh.sh` | Wheel interpolation, total distance and idle behavior with a visible 10,000-row list | 120.0 position updates/s on a 120 Hz display |
+| `./Tests/Clipboard.sh` | Private pasteboard, local cut, archive copy, stale files and cross-folder insertion | Passed |
+| `./Tests/Members.sh` | Diff and hashes inside ZIP and encrypted 7z, path and link handling | Passed |
+| `./Tests/Sidecar.sh` | Quoted names, UTF-8 comments, conflicts, symlinks and metadata retention | Passed |
+| `./Tests/Dialog.sh` | 7z codecs, XZ blocks, unequal volume sizes, timestamp options and hash files | Passed |
+| `./Tests/Memory.sh` | Memory limit decisions, repeats, skip, cancellation and persistence | Passed |
+| `./Tests/Prompts.sh` | Real replacement prompt parsing, input and output metadata, malformed replies | Passed |
+| `./Tests/Progress.sh` | Timings, ratios, pause intervals and incremental benchmark results | Passed |
+| `./Tests/Refresh.sh` | Wheel interpolation, total distance and idle behavior with a visible 10,000-row list | Requires a visible window; see notes below |
 
 The suites overlap. The menu test creates a real AppKit menu with an injected selection and delivery callback. It invokes the selectors and checks their requests. Separate tests exercise the host and the bundled engine. In test builds, email composition is disabled and the generated attachments are inspected instead. The tests do not send mail, change default applications or drive the Finder desktop.
 
 A separate local integration check registered the app, verified that Finder connected to the extension, opened a ZIP through the URL handler and called **Extract Here** through macOS Services. The extracted bytes matched the original. The service operates on the supplied file paths without enumerating their containing folders. macOS can still request access to a protected source or destination. The placement and visibility of the contextual submenu in a live right-click session were not visually verified.
 
-The scroll benchmark measures changes to the clip view position. One 2.60-second measurement on ProMotion gave an 8.35 ms median and a 10.02 ms 95th percentile between updates. Actual frame presentation depends on the compositor, display, power settings and workload. Native trackpad momentum remains under AppKit control. The wheel display link stops at rest and respects Reduce Motion.
+The scroll benchmark measures changes to the clip view position. A Preview 2 measurement over 2.60 seconds on ProMotion gave an 8.35 ms median and a 10.02 ms 95th percentile between updates. Actual frame presentation depends on the compositor, display, power settings and workload. Native trackpad momentum remains under AppKit control. The wheel display link stops at rest and respects Reduce Motion.
 
 ### Password and replacement tests
 
@@ -41,10 +48,10 @@ Alphabetic volumes can be combined from a first part such as `.aa` or `.aaa`. Mi
 - Windows self-extracting archives require an original, trusted `7z.sfx` module chosen by the user. No Windows executable is bundled. Four SFX variants were created with the 26.06 module and verified as archives. The Windows executables were not launched.
 - RAR is read-only. Single-stream compressors accept one input file. ZIP creation accepts printable ASCII passwords, with a 99-character AES limit. Use 7z for Unicode passwords. The built-in editor accepts text up to 16 MiB in UTF-8, UTF-16LE, UTF-16BE, Windows-1251 and Windows-1252. Larger files open read-only, with search limited to the current page. Binary files have a hex viewer.
 - Sorting counts immediate children in local directories. Dragging out of an archive uses macOS file promises in Details view. The tests verify exported contents without simulating a drag in Finder. Symbolic links are excluded from this export path. The offline manual is written for this port. The language page measures the original catalogs. Port-specific strings can fall back to English, and some scripts need an appropriate font.
-- Both executable architectures were built and checked. Runtime tests were performed on Apple Silicon. The preview has not been tested on every macOS version, every archive variant, or every Windows interaction.
+- Both executable architectures were built and checked. Local runtime tests were performed on Apple Silicon. See the [CI history](https://github.com/Leeksov/7zip-macos/actions/workflows/build.yml) for hosted builds. The preview has not been tested on every macOS version, every archive variant, or every Windows interaction.
 
 ## Development
 
 The port includes upstream 7-Zip 26.06 sources under `Asm`, `C`, `CPP` and `DOC`. The app uses a bundled helper and a C++ bridge that launches it without a shell. The SwiftUI views live in `Mac`. `FinderExtension` is a separate sandboxed target. To regenerate the 93 catalogs after changing language sources, run `python3 Mac/Languages/Source/generate.py`. The checked-in catalogs let users build without Python.
 
-[Project home](../README.md) · [Screenshots](gallery.md)
+[Project home](../README.md) · [Screenshots](gallery.md) · [Windows comparison](parity.md)

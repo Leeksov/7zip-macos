@@ -9,7 +9,7 @@
 ![Architecture](https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-Universal-007aff)
 ![Engine](https://img.shields.io/badge/7--Zip-26.06-168347)
 
-[**Download the preview**](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.2) · [Build from source](#build-from-source) · [Screenshots](docs/gallery.md) · [Tests and limitations](docs/verification.md)
+[**Download the preview**](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.3) · [Build from source](#build-from-source) · [Screenshots](docs/gallery.md) · [Windows comparison](docs/parity.md) · [Tests and limitations](docs/verification.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
@@ -20,9 +20,13 @@
 
 This is an independent port of the [7-Zip](https://www.7-zip.org/) file manager. The app bundles its own universal `7zz` executable. No Homebrew installation or background server is required.
 
-## New in Preview 2
+## New in Preview 3
 
-Choose what happens when filenames collide, pause or resume a long archive job, and drag files or folders from the Details view to Finder. Copy and Move remember recent destinations. The editor supports five text encodings, search, line navigation and a hex viewer. [See the release notes](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.2).
+Browse folders with path completion and restore your panels at launch. Compare archive members side by side or calculate their checksums without a manual extraction step. New archive columns show the codec, block number, host system and encryption status when available. Choose UTC or local time with up to nine fractional digits.
+
+Copy files through the macOS clipboard and edit portable `descript.ion` comments. Create unequal archive volumes, select Deflate or Deflate64 for 7z, and export SHA manifests. Review the most recent operation under **Tools → Last operation**.
+
+[Read the Windows feature comparison](docs/parity.md) · [Release notes](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.3)
 
 ## Work with archives
 
@@ -39,7 +43,7 @@ Choose what happens when filenames collide, pause or resume a long archive job, 
 
 ## Install
 
-1. Download the [universal preview](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.2), unpack it and move **7-Zip.app** to Applications.
+1. Download the [universal preview](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.3), unpack it and move **7-Zip.app** to Applications.
 2. Launch the app. To enable contextual commands, use **Tools → Options → 7-Zip → Finder…** and enable the extension in macOS.
 3. Right-click a file in Finder. The **7-Zip** submenu depends on your selection and the options you enabled. Five commands are also registered as macOS Services.
 
@@ -58,6 +62,17 @@ open ../7-Zip.app
 
 The build produces a universal app for macOS 14 or later. To choose another destination, set `APP_PATH` to an absolute path ending in `.app`. The app and its extension must stay together.
 
+## Launch from a terminal
+
+Pass a folder or archive to the graphical app. An optional `-t` switch selects a format. The commands `a` and `x` bring up dialogs. Use `t` to test, `h` to calculate hashes or `b` to benchmark. For unattended work use the separate `7zz` executable.
+
+```sh
+app="/Applications/7-Zip.app/Contents/MacOS"
+"$app/SevenZip" "$HOME/Downloads/example.zip" -tzip
+"$app/SevenZip" x "$HOME/Downloads/example.zip"
+"$app/7zz" t "$HOME/Downloads/example.zip"
+```
+
 ## Keyboard shortcuts
 
 | Action | Keys |
@@ -66,6 +81,12 @@ The build produces a universal app for macOS 14 or later. To choose another dest
 | Rename, view, edit | F2, F3, F4 |
 | Copy, move, create folder | F5, F6, F7 |
 | Toggle two panels | F9 |
+| Focus the address bar, complete a path | Command + L, Tab |
+| Focus the left or right address bar | Option + F1 or F2 |
+| Mirror location or open a subfolder in the other panel | Option + Up or Option + Left / Right |
+| Create file, copy here, move here | Shift + F4, F5 or F6 |
+| Copy names, edit a portable comment | Control + C, Control + Z |
+| Copy, cut, paste files | Command + C, X or V |
 | Change view | Control + 1 through 4 |
 | Sort by name, type, time, size, or reset | Control + F3 through F7 |
 | Assign or recall a favorite | Option + Shift + digit, Option + digit |
