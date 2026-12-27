@@ -1,0 +1,32 @@
+name: macOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build universal application and Finder extension
+        run: ./build.sh
+      - name: Check archive operations and password handling
+        run: ./Tests/test.sh
+      - name: Check file manager actions
+        run: ./Tests/actions.sh
+      - name: Check Finder menu routing
+        run: ./Tests/Finder.sh
+      - name: Verify the signed app and both architectures
+        run: |
+          codesign --verify --deep --strict ../7-Zip.app
+          for executable in ../7-Zip.app/Contents/MacOS/* ../7-Zip.app/Contents/PlugIns/*.appex/Contents/MacOS/*; do
+            slices="$(xcrun lipo -archs "$executable")"
+            [[ "$slices" == *arm64* && "$slices" == *x86_64* ]]
+          done
