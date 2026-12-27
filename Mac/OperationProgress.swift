@@ -41,16 +41,36 @@ struct OperationReading: Equatable {
   }
 }
 
+/// Time is charged to an operation only while its subprocess is running.
+struct OperationClock {
+  private var stoppedAt: Date?
+  private var excluded: TimeInterval = 0
+  var paused: Bool { stoppedAt != nil }
+
+  mutating func setPaused(_ value: Bool, at now: Date = Date()) {
+    guard value != paused else { return }
+    if let stoppedAt { excluded += max(0, now.timeIntervalSince(stoppedAt)) }
+    stoppedAt = value ? now : nil
+  }
+
+  func elapsed(since start: Date, at now: Date) -> TimeInterval {
+    max(0, (stoppedAt ?? now).timeIntervalSince(start) - excluded)
+  }
+}
+
 struct OperationProgress: View {
   let title: String
   let status: String
   let started: Date
   let cancel: () -> Void
+  /// The subprocess is the source of truth. A completed process cannot be paused.
+  var pause: (() -> Bool)? = nil
   @Environment(\.colorScheme) private var mode
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var compact = false
   @State private var cancelling = false
   @State private var reading = OperationReading("")
+  @State private var clock = OperationClock()
 
   private var percentLabel: String {
     reading.percent.map { "\($0)%" } ?? ""
@@ -61,13 +81,15 @@ struct OperationProgress: View {
       GeometryReader { proxy in
         ZStack(alignment: .leading) {
           Rectangle().fill(Color(white: mode == .dark ? 0.095 : 0.91))
-          Rectangle().fill(Color(red: 0.025, green: 0.69, blue: 0.32))
+          Rectangle().fill(clock.paused ? Color.orange : Color(red: 0.025, green: 0.69, blue: 0.32))
             .frame(width: proxy.size.width * Double(percent) / 100)
             .animation(reduceMotion ? nil : .linear(duration: 0.11), value: percent)
         }
         .overlay(Rectangle().strokeBorder(.gray.opacity(0.65)))
       }.frame(height: compact ? 6 : 20)
         .accessibilityElement().accessibilityLabel(title).accessibilityValue(percentLabel)
+    } else if clock.paused {
+      Divider().overlay(Color.orange).accessibilityLabel(tr("Paused"))
     } else {
       ProgressView().progressViewStyle(.linear).tint(.green).accessibilityLabel(title)
     }
@@ -83,7 +105,7 @@ struct OperationProgress: View {
 
   private var statistics: some View {
     TimelineView(.periodic(from: started, by: 1)) { context in
-      let elapsed = context.date.timeIntervalSince(started)
+      let elapsed = clock.elapsed(since: started, at: context.date)
       VStack(spacing: 5) {
         field(tr("Elapsed time:"), OperationReading.duration(elapsed))
         if let percent = reading.percent, percent > 0, percent < 100, elapsed >= 2 {
@@ -91,7 +113,13 @@ struct OperationProgress: View {
           field(tr("Remaining time:"), "≈ " + OperationReading.duration(remaining))
         }
         if let count = reading.fileCount { field(tr("Files:"), count.formatted()) }
-        if let size = reading.processedMiB { field(tr("Processed:"), size.formatted() + " MiB") }
+        if let size = reading.processedMiB {
+          field(tr("Processed:"), size.formatted() + " MiB")
+          if elapsed >= 1 && size > 0 {
+            let speed = Double(size) / elapsed
+            field(tr("Speed:"), speed.formatted(.number.precision(.fractionLength(1))) + " MiB/s")
+          }
+        }
       }
     }
   }
@@ -99,6 +127,10 @@ struct OperationProgress: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 7) {
+        if clock.paused {
+          Label(tr("Paused"), systemImage: "pause.fill").foregroundStyle(
+            mode == .dark ? .yellow : .primary)
+        }
         Text(title).lineLimit(1).truncationMode(.middle).fontWeight(.semibold)
         Spacer()
         Text(percentLabel).monospacedDigit()
@@ -122,9 +154,15 @@ struct OperationProgress: View {
         bar
         HStack {
           Spacer()
+          if let pause {
+            Button(tr(clock.paused ? "Continue" : "Pause")) {
+              clock.setPaused(pause())
+            }.buttonStyle(DialogButton()).disabled(cancelling)
+          }
           Button(tr("Cancel")) {
             cancelling = true
             cancel()
+            clock.setPaused(false)
           }.buttonStyle(DialogButton()).disabled(cancelling)
         }
       }.padding(12)

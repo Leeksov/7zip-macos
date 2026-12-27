@@ -19,13 +19,29 @@ enum EngineError: LocalizedError {
 private final class EngineOutput {
   var data = Data()
   let progress: (String) -> Void
-  init(_ progress: @escaping (String) -> Void) { self.progress = progress }
+  let overwrite: ((String) -> String)?
+  init(_ progress: @escaping (String) -> Void, overwrite: ((String) -> String)?) {
+    self.progress = progress
+    self.overwrite = overwrite
+  }
+
+  static let ask: SZOverwrite = { raw, pointer, count in
+    guard let raw, let pointer else { return 113 }  // q
+    let sink = Unmanaged<EngineOutput>.fromOpaque(raw).takeUnretainedValue()
+    let prompt = String(
+      decoding: UnsafeRawBufferPointer(start: pointer, count: count), as: UTF8.self)
+    let reply = sink.overwrite?(prompt).lowercased() ?? "q"
+    guard reply.utf8.count == 1, let byte = reply.utf8.first else { return 113 }
+    return Int32(byte)
+  }
 }
 
 final class Engine: @unchecked Sendable {
   private let handle = sz_create()!
   deinit { sz_free(handle) }
   func cancel() { sz_cancel(handle) }
+  func togglePause() -> Bool { sz_toggle_pause(handle) != 0 }
+  func resumeIfPaused() { sz_resume(handle) }
 
   var generation: UInt64 { sz_generation(handle) }
 
@@ -35,13 +51,17 @@ final class Engine: @unchecked Sendable {
 
   func run(
     _ args: [String], cwd: String, password: String = "",
+    overwrite: ((String) -> String)? = nil,
     progress: @escaping (String) -> Void = { _ in }
   ) throws -> String {
-    try run(args, cwd: cwd, password: password, generation: generation, progress: progress)
+    try run(
+      args, cwd: cwd, password: password, generation: generation, overwrite: overwrite,
+      progress: progress)
   }
 
   func run(
     _ args: [String], cwd: String, password: String, generation start: UInt64,
+    overwrite: ((String) -> String)? = nil,
     progress: @escaping (String) -> Void
   ) throws -> String {
     try checkCancellation(start)
@@ -60,9 +80,14 @@ final class Engine: @unchecked Sendable {
     }
     // On a wrong password the ZIP handler can create an empty output before failing.
     // Test the requested members before opening any output files, including on retries.
-    if ["x", "e"].contains(command), let end = args.firstIndex(of: "--") {
+    let extract = ["e", "x"].contains(command)
+    if extract {
+      let end = args.firstIndex(of: "--") ?? args.endIndex
+      let testOptions = args[1..<end].filter {
+        !$0.hasPrefix("-") || $0.hasPrefix("-t")
+      }
       _ = try run(
-        ["t", "-bsp1", "-spd"] + args[..<end].filter { $0.hasPrefix("-t") } + Array(args[end...]),
+        ["t", "-bsp1", "-spd"] + testOptions + Array(args[end...]),
         cwd: cwd, password: password,
         generation: start, progress: progress)
     }
@@ -82,17 +107,27 @@ final class Engine: @unchecked Sendable {
     if ["a", "u"].contains(command), !password.isEmpty, !switches.contains("-p") {
       arguments.insert("-p", at: 1)
     }
-    if ["e", "x"].contains(command),
-      !switches.contains(where: { $0.hasPrefix("-ao") || $0 == "-y" })
-    {
-      arguments.insert("-aos", at: 1)
+    let explicitPolicy = switches.contains { $0.hasPrefix("-ao") || $0 == "-y" }
+    let ask = extract && overwrite != nil && !explicitPolicy
+    if extract {
+      // Only remove internal switches before "--". Member names are literal.
+      let end = arguments.firstIndex(of: "--") ?? arguments.endIndex
+      for i in (1..<end).reversed() {
+        let option = arguments[i].lowercased()
+        if option == "-ask" || (ask && option.hasPrefix("-bso")) {
+          arguments.remove(at: i)
+        }
+      }
+      if !ask && !explicitPolicy {
+        arguments.insert("-aos", at: 1)
+      }
     }
-    let capture = EngineOutput(progress)
+    let capture = EngineOutput(progress, overwrite: overwrite)
     let argv = ([executable.path] + arguments).map { strdup($0) } + [nil]
     defer { argv.forEach { free($0) } }
     // A null in the middle of argv would silently truncate the command.
     guard !argv.dropLast().contains(where: { $0 == nil }) else { throw POSIXError(.ENOMEM) }
-    let code = sz_run_checked(
+    let code = sz_run_interactive(
       handle, start, argv, cwd, password,
       { raw, pointer, count in
         guard let raw, let pointer else { return }
@@ -100,7 +135,7 @@ final class Engine: @unchecked Sendable {
         let chunk = UnsafeRawBufferPointer(start: pointer, count: count)
         sink.data.append(contentsOf: chunk)
         sink.progress(String(decoding: chunk, as: UTF8.self))
-      }, Unmanaged.passUnretained(capture).toOpaque())
+      }, ask ? EngineOutput.ask : nil, Unmanaged.passUnretained(capture).toOpaque())
     try checkCancellation(start)
     let log = String(decoding: capture.data, as: UTF8.self)
     let prompt = "Enter password:"

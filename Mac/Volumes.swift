@@ -11,6 +11,7 @@ struct Volumes: View {
   @State private var job: Task<Void, Never>?
   @State private var fraction = 0.0
   @State private var errorText = ""
+  @State private var preview: VolumeJob.Parts?
   @State private var confirmCount = 0
   private var source: URL { URL(fileURLWithPath: path) }
   private let presets = [
@@ -38,12 +39,22 @@ struct Volumes: View {
           }
         }
         if combine {
-          Text(
-            tr("Consecutively numbered volumes will be combined into “%@”.")
-              .replacingOccurrences(
-                of: "%@", with: source.deletingPathExtension().lastPathComponent)
-          )
-          .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          if let preview {
+            VStack(alignment: .leading, spacing: 4) {
+              Text(preview.name).bold()
+              HStack {
+                Text(tr("Files:") + " " + String(preview.urls.count))
+                Text(
+                  tr("Total size:") + " "
+                    + ByteCountFormatter.string(
+                      fromByteCount: Int64(preview.total), countStyle: .file))
+              }
+              Text(preview.displayNames.joined(separator: "\n")).textSelection(.enabled)
+            }
+            .font(.callout).lineLimit(4).truncationMode(.middle)
+          } else if errorText.isEmpty {
+            ProgressView().controlSize(.small)
+          }
         } else {
           Text(tr("Split to volumes, bytes"))
           HStack {
@@ -54,13 +65,16 @@ struct Volumes: View {
           }
         }
       }.disabled(job != nil)
-      if job != nil { ProgressView(value: fraction) }
+      if job != nil {
+        ProgressView(value: fraction) { Text(combine ? tr("Combining…") : tr("Splitting…")) }
+      }
       if !errorText.isEmpty {
         Text(errorText).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
       }
       HStack {
         Spacer()
-        Button("OK") { run(approved: 0) }.keyboardShortcut(.defaultAction).disabled(job != nil)
+        Button("OK") { run(approved: 0) }.keyboardShortcut(.defaultAction).disabled(
+          job != nil || (combine && preview == nil))
         Button(tr("Cancel")) {
           if let job { job.cancel() } else { dismiss() }
         }.keyboardShortcut(.cancelAction)
@@ -68,9 +82,23 @@ struct Volumes: View {
     }
     .padding(18).frame(width: 482)
     .onAppear { directory = source.deletingLastPathComponent().path }
+    .task(id: path) {
+      guard combine else { return }
+      let input = source
+      let scan = Task.detached { try VolumeJob.inspect(input) }
+      do {
+        let parts = try await withTaskCancellationHandler(
+          operation: { try await scan.value }, onCancel: { scan.cancel() })
+        try Task.checkCancellation()
+        preview = parts
+      } catch {
+        if !Task.isCancelled { errorText = error.localizedDescription }
+      }
+    }
     .interactiveDismissDisabled(job != nil)
     .alert(
-      tr("Are you sure you want to split file into %@ volumes?").replacingOccurrences(of: "%@", with: String(confirmCount)),
+      tr("Are you sure you want to split file into %@ volumes?").replacingOccurrences(
+        of: "%@", with: String(confirmCount)),
       isPresented: Binding(
         get: { confirmCount > 0 }, set: { if !$0 { confirmCount = 0 } })
     ) {
@@ -84,11 +112,12 @@ struct Volumes: View {
     let input = source
     let target = directory
     let spec = combine ? nil : sizes
+    let checked = preview
     errorText = ""
     fraction = 0
     job = Task { @MainActor in
       let worker = Task.detached(priority: .userInitiated) {
-        try VolumeJob.transfer(input, target, spec, approved) { value in
+        try VolumeJob.transfer(input, target, spec, approved, preview: checked) { value in
           DispatchQueue.main.async { fraction = value }
         }
       }
@@ -141,30 +170,146 @@ enum VolumeJob: LocalizedError {
     return result
   }
 
-  // A nil size specification joins a numeric sequence.
+  struct Parts: Equatable {
+    let name: String
+    let urls: [URL]
+    let sizes: [Int]
+    let total: Int
+
+    var displayNames: [String] {
+      let names = urls.prefix(2).map(\.lastPathComponent)
+      guard let last = urls.last, urls.count > 2 else { return names }
+      return names + (urls.count > 3 ? ["…"] : []) + [last.lastPathComponent]
+    }
+  }
+
+  private static func length(_ url: URL) throws -> Int {
+    let values = try url.resourceValues(forKeys: [
+      .fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey,
+    ])
+    guard values.isRegularFile == true, values.isSymbolicLink != true, let size = values.fileSize
+    else { throw message(tr("Select a regular file.")) }
+    return size
+  }
+
+  // Match CSplitVolName in CPP/7zip/Archive/Common/MultiStream.h. Work in
+  // ASCII suffix bytes to support widths larger than a machine integer.
+  static func inspect(_ source: URL) throws -> Parts {
+    let file = source.lastPathComponent
+    let alpha = file.lowercased().hasSuffix("aa")
+    let prefix: String
+    let first: [UInt8]
+    if alpha {
+      prefix = String(file.reversed().drop(while: { $0 == "a" || $0 == "A" }).reversed())
+      first = Array(file.dropFirst(prefix.count).utf8)
+    } else {
+      let ext = file.reversed().prefix(while: { $0 != "." }).reversed()
+      guard ext.count >= 2, ext.count < file.count, ext.dropLast().allSatisfy({ $0 == "0" }),
+        ext.last == "0" || ext.last == "1"
+      else { throw message(tr("Select only first part of split file")) }
+      prefix = String(file.dropLast(ext.count))
+      first = Array(String(ext).utf8)
+    }
+    let stem = prefix.hasSuffix(".") ? String(prefix.dropLast()) : prefix
+    let name = stem.isEmpty ? "file" : stem
+    guard name != ".", name != ".." else {
+      throw message(tr("Cannot detect file as part of split file"))
+    }
+    let zero: UInt8 = alpha ? first.last! : 48
+    let base: UInt8 = alpha ? 26 : 10
+    let parent = source.deletingLastPathComponent()
+    var pieces = [([UInt8], URL)]()
+    for item in try FileManager.default.contentsOfDirectory(
+      at: parent, includingPropertiesForKeys: nil)
+    {
+      try Task.checkCancellation()
+      let filename = item.lastPathComponent
+      guard filename.hasPrefix(prefix) else { continue }
+      let suffix = Array(filename.dropFirst(prefix.count).utf8)
+      guard suffix.count >= first.count else { continue }
+      if alpha {
+        let extra = suffix.count - first.count
+        guard extra.isMultiple(of: 2), suffix.prefix(extra / 2).allSatisfy({ ($0 | 32) == 122 }),
+          suffix.allSatisfy({ (97...122).contains($0 | 32) })
+        else { continue }
+      } else {
+        guard suffix.allSatisfy({ (48...57).contains($0) }),
+          suffix.count == first.count || suffix.first != 48
+        else { continue }
+      }
+      pieces.append((suffix, item))
+    }
+    pieces.sort { a, b in
+      if a.0.count != b.0.count { return a.0.count < b.0.count }
+      return a.0.lexicographicallyPrecedes(b.0)
+    }
+    var expected = first
+    var skipIndex = 0
+    var urls = [URL]()
+    var sizes = [Int]()
+    var total = 0
+    for (index, piece) in pieces.enumerated() {
+      let (suffix, item) = piece
+      try Task.checkCancellation()
+      // A sequence beginning at .001 does not include a sibling .000.
+      if !alpha && suffix.count == first.count && suffix.lexicographicallyPrecedes(first) {
+        continue
+      }
+      if suffix != expected {
+        throw message(
+          tr("Volume %@ is missing.").replacingOccurrences(
+            of: "%@", with: prefix + String(decoding: expected, as: UTF8.self)))
+      }
+      let size = try length(item)
+      guard size <= Int.max - total else { throw message(tr("File too large.")) }
+      urls.append(item)
+      sizes.append(size)
+      total += size
+
+      // GNU split can grow the suffix by two characters at the rollover:
+      // yz -> zaaa. Fixed-width sequences instead continue with za.
+      var carry = true
+      for i in expected.indices.reversed() {
+        let start: UInt8 = alpha ? (expected[i] >= 97 ? 97 : 65) : 48
+        if expected[i] == start + base - 1 {
+          expected[i] = start
+          continue
+        }
+        expected[i] += 1
+        carry = false
+        if i == skipIndex && expected[i] == start + base - 1 {
+          let next = pieces[(index + 1)...].first
+          if skipIndex > 0 || (next?.0.count ?? 0) > expected.count {
+            expected += [zero, zero]
+            skipIndex += 1
+          }
+        }
+        break
+      }
+      if carry && !alpha {
+        expected.insert(49, at: 0)
+        skipIndex = -1
+      }
+    }
+    guard urls.count > 1, total > 0 else {
+      throw message(tr("Cannot find more than one part of split file"))
+    }
+    return Parts(name: name, urls: urls, sizes: sizes, total: total)
+  }
+
   static func transfer(
     _ source: URL, _ destination: String, _ spec: String?, _ approved: Int,
-    progress: (Double) -> Void
+    preview: Parts? = nil, progress: (Double) -> Void
   ) throws {
     let fm = FileManager.default
     let path = (destination as NSString).expandingTildeInPath
     guard path.hasPrefix("/") else { throw message(tr("Select destination folder.")) }
     let folder = URL(fileURLWithPath: path, isDirectory: true)
     let base = source.lastPathComponent
-    func length(_ url: URL) throws -> Int {
-      let values = try url.resourceValues(forKeys: [
-        .fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey,
-      ])
-      guard values.isRegularFile == true, values.isSymbolicLink != true, let size = values.fileSize
-      else { throw message(tr("Select a regular file.")) }
-      return size
-    }
-
-    var inputs = [URL]()
+    var inputs = [(URL, Int)]()
     var outputs = [(name: String, size: Int)]()
     var total = 0
     if let spec {
-      inputs = [source]
       total = try length(source)
       let sizes = try parse(spec)
       var remaining = total
@@ -174,7 +319,9 @@ enum VolumeJob: LocalizedError {
         count += 1
       }
       if remaining > 0 { count += 1 + (remaining - 1) / sizes.last! }
-      guard count > 1 else { throw message(tr("Volume size must be smaller than size of original file")) }
+      guard count > 1 else {
+        throw message(tr("Volume size must be smaller than size of original file"))
+      }
       if count >= 100 && count != approved { throw confirm(count) }
       let width = max(3, String(count).count)
       remaining = total
@@ -185,36 +332,11 @@ enum VolumeJob: LocalizedError {
         remaining -= n
       }
     } else {
-      let suffix = source.pathExtension
-      let name = source.deletingPathExtension().lastPathComponent
-      guard suffix.count >= 2, Int(suffix) == 1, name != ".", name != "..", !name.isEmpty
-      else { throw message(tr("Select only first part of split file")) }
-      let parent = source.deletingLastPathComponent()
-      let prefix = name + "."
-      var parts = [(Int, URL)]()
-      for item in try fm.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil) {
-        try Task.checkCancellation()
-        let file = item.lastPathComponent
-        guard file.hasPrefix(prefix), let i = Int(file.dropFirst(prefix.count)), i > 0,
-          file == prefix + String(format: "%0*ld", Int32(suffix.count), i)
-        else { continue }
-        parts.append((i, item))
-      }
-      for (i, url) in parts.sorted(by: { $0.0 < $1.0 }) {
-        guard i == inputs.count + 1 else {
-          throw message(
-            tr("Volume %@ is missing.").replacingOccurrences(
-              of: "%@", with: String(inputs.count + 1)))
-        }
-        inputs.append(url)
-        let size = try length(url)
-        guard size <= Int.max - total else { throw message(tr("File too large.")) }
-        total += size
-      }
-      guard inputs.count > 1, total > 0 else {
-        throw message(tr("Cannot find more than one part of split file"))
-      }
-      outputs = [(name, total)]
+      let parts = try inspect(source)
+      if let preview, preview != parts { throw message(tr("Volume size changed.")) }
+      inputs = Array(zip(parts.urls, parts.sizes))
+      total = parts.total
+      outputs = [(parts.name, total)]
     }
 
     try fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -252,11 +374,13 @@ enum VolumeJob: LocalizedError {
       if let single {
         try copy(single, out, amount)
       } else {
-        for part in inputs {
+        for (part, n) in inputs {
           let input = try FileHandle(forReadingFrom: part)
           defer { try? input.close() }
-          let n = try length(part)
-          guard n <= total - written else { throw message(tr("Volume size changed.")) }
+          guard try input.seekToEnd() == UInt64(n) else {
+            throw message(tr("Volume size changed."))
+          }
+          try input.seek(toOffset: 0)
           try copy(input, out, n)
         }
         guard written == total else { throw message(tr("Volume size changed.")) }

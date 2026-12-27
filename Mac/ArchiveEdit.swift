@@ -6,12 +6,14 @@ struct ArchiveUpdate {
   let password: String
   let encryptedHeaders: Bool
   let engine: Engine
+  var format: String? = nil
 
   // Keep the original in place until the new archive passes its integrity test.
   func commit(generation: UInt64? = nil, _ progress: @escaping (String) -> Void) throws {
     let start = generation ?? engine.generation
     try engine.checkCancellation(start)
     guard !path.utf8.contains(0) else { throw CocoaError(.fileWriteInvalidFileName) }
+    let typeSwitch = format.map { ["-t" + $0] } ?? []
     let original = url(path)
     let before = try fm.attributesOfItem(atPath: path)
     guard before[.type] as? FileAttributeType == .typeRegular, !sources.isEmpty else {
@@ -55,7 +57,8 @@ struct ArchiveUpdate {
     try fm.copyItem(at: original, to: copy)
     if !password.isEmpty {
       _ = try engine.run(
-        ["t", "-bsp1", "-spd", "--", copy.path], cwd: staging.path, password: password,
+        ["t", "-bsp1", "-spd"] + typeSwitch + ["--", copy.path], cwd: staging.path,
+        password: password,
         generation: start,
         progress: progress)
     }
@@ -64,17 +67,20 @@ struct ArchiveUpdate {
       try fm.copyItem(at: source, to: target)
     }
     let members = sources.map { $0.1 }
-    var flags = ["u", "-up1q1r2x2y2z2w2", "-spd", "-bsp1", "-snl"]
+    var flags = ["u", "-up1q1r2x2y2z2w2", "-spd", "-bsp1", "-snl"] + typeSwitch
     if !password.isEmpty {
-      if original.pathExtension.lowercased() == "zip" { flags.append("-mem=AES256") }
-      if encryptedHeaders && original.pathExtension.lowercased() == "7z" { flags.append("-mhe=on") }
+      if (format ?? original.pathExtension.lowercased()) == "zip" { flags.append("-mem=AES256") }
+      if encryptedHeaders && (format ?? original.pathExtension.lowercased()) == "7z" {
+        flags.append("-mhe=on")
+      }
     }
     _ = try engine.run(
       flags + ["--", copy.path] + members, cwd: staging.path, password: password, generation: start,
       progress: progress
     )
     _ = try engine.run(
-      ["t", "-bsp1", "-spd", "--", copy.path], cwd: staging.path, password: password,
+      ["t", "-bsp1", "-spd"] + typeSwitch + ["--", copy.path], cwd: staging.path,
+      password: password,
       generation: start,
       progress: progress)
     let after = try fm.attributesOfItem(atPath: path)
@@ -102,7 +108,7 @@ extension Panel {
     updateArchive([(path, entry.id)])
   }
   func updateArchive(_ pairs: [(String, String)], confirm: Bool = true) {
-    guard !busy, !pairs.isEmpty, inside else { return }
+    guard !busy, !pairs.isEmpty, inside, requireWritable() else { return }
     let targets = Set(pairs.map { $0.1 })
     // ZIPs can omit directory records. Include children in overwrite prompts
     // even when a dropped folder has no explicit entry in the listing.
@@ -127,7 +133,8 @@ extension Panel {
     }
     let job = ArchiveUpdate(
       path: archive, sources: pairs, password: pw, encryptedHeaders: encryptedHeaders,
-      engine: engine)
+      engine: engine, format: archiveType)
+    mayPause = true
     let generation = engine.generation
     operation = tr("Updating")
     busy = true
@@ -158,6 +165,7 @@ extension Panel {
     }
   }
   func editor(_ edit: Bool) {
+    if edit && !requireWritable() { return }
     guard let e = selected.first, !e.folder else { return }
     editMode = edit
     editID = e.id

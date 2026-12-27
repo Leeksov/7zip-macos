@@ -61,6 +61,8 @@ def localize(key, spec, code, entries):
             return fallback
     if key.endswith('…') and not label.endswith('…'):
         label += '…'
+    elif not key.endswith('…'):
+        label = label.rstrip('…')
     if key.endswith(':') and not label.endswith((':', '：')):
         label += ':'
     elif not key.endswith(':'):
@@ -76,7 +78,7 @@ for line in (source / 'Theme.txt').read_text(encoding='utf-8').splitlines():
 # Newly added English messages remain usable before translation is available.
 for folder in [app, app.parent / 'FinderExtension']:
     for path in folder.glob('*.swift'):
-        for key in re.findall(r'\btr\("([^"\\]+)"\)', path.read_text(encoding='utf-8')):
+        for key in re.findall(r'\btr\(\s*"([^"\\]+)"\s*\)', path.read_text(encoding='utf-8')):
             if re.search(r"[A-Za-z]", key) and not re.search(r"[\u0400-\u04FF]", key):
                 catalog.setdefault(key, {})
 

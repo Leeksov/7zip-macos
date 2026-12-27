@@ -29,6 +29,12 @@ jobs:
         run: ./Tests/actions.sh
       - name: Check Finder menu routing
         run: ./Tests/Finder.sh
+      - name: Check overwrite, pause, encoding, volume sequences and sorting
+        run: |
+          ./Tests/Overwrite.sh
+          ./Tests/Editor.sh
+          ./Tests/Volumes.sh
+          ./Tests/Listing.sh
       - name: Verify the signed app and both architectures
         run: |
           codesign --verify --deep --strict ../7-Zip.app

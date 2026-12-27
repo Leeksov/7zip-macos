@@ -34,12 +34,97 @@ enum ListingIcons {
   }
 }
 
+/// A single lookup obtains both date fields or both immediate child counts.
+/// Missing values are distinct from an empty directory or the Unix epoch.
+struct ListingMetadata: Sendable {
+  var created: Date?
+  var accessed: Date?
+  var comment: String?
+  var files: Int?
+  var folders: Int?
+
+  static func group(_ key: String) -> String? {
+    switch key {
+    case "created", "accessed": return "dates"
+    case "files", "folders": return "counts"
+    case "comment": return "comment"
+    default: return nil
+    }
+  }
+
+  static func read(_ path: String, group: String) throws -> Self {
+    guard path.hasPrefix("/") else { return Self() }
+    let url = URL(fileURLWithPath: path)
+    switch group {
+    case "dates":
+      let dates = try? url.resourceValues(forKeys: [.creationDateKey, .contentAccessDateKey])
+      return Self(created: dates?.creationDate, accessed: dates?.contentAccessDate)
+    case "comment":
+      guard let item = MDItemCreate(nil, path as CFString),
+        let comment = MDItemCopyAttribute(item, kMDItemFinderComment) as? String,
+        !comment.isEmpty
+      else { return Self() }
+      return Self(comment: comment)
+    case "counts":
+      var failed = false
+      guard
+        let children = FileManager.default.enumerator(
+          at: url, includingPropertiesForKeys: [.isDirectoryKey],
+          options: [.skipsSubdirectoryDescendants],
+          errorHandler: { _, _ in
+            failed = true
+            return false
+          })
+      else { return Self() }
+      var files = 0
+      var folders = 0
+      for case let child as URL in children {
+        try Task.checkCancellation()
+        guard let directory = try? child.resourceValues(forKeys: [.isDirectoryKey]).isDirectory
+        else { return Self() }
+        if directory { folders += 1 } else { files += 1 }
+      }
+      return failed ? Self() : Self(files: files, folders: folders)
+    default: return Self()
+    }
+  }
+
+  /// Return nil on ties so the caller can use the normal natural-name ordering.
+  func precedes(_ other: Self, key: String, ascending: Bool) -> Bool? {
+    func less<T: Comparable>(_ lhs: T?, _ rhs: T?) -> Bool? {
+      if lhs == rhs { return nil }
+      guard let lhs else { return false }
+      guard let rhs else { return true }
+      return ascending ? lhs < rhs : lhs > rhs
+    }
+    switch key {
+    case "created": return less(created, other.created)
+    case "accessed": return less(accessed, other.accessed)
+    case "files": return less(files, other.files)
+    case "folders": return less(folders, other.folders)
+    case "comment":
+      guard let comment, let rhs = other.comment else { return less(comment, other.comment) }
+      let result = comment.localizedStandardCompare(rhs)
+      if result == .orderedSame { return nil }
+      return ascending ? result == .orderedAscending : result == .orderedDescending
+    default: return nil
+    }
+  }
+}
+
 struct ListingOrder: Equatable, Sendable {
   var key: String = "name"
   var ascending = true
 
-  static func property(_ preference: String) -> String {
-    preference == "type" ? "extension" : preference == "none" ? "unsorted" : preference
+  var metadataGroup: String? { ListingMetadata.group(key) }
+
+  static func property(_ preference: String, archive: Bool = false) -> String {
+    if archive && ListingMetadata.group(preference) != nil { return "name" }
+    switch preference {
+    case "type": return "extension"
+    case "none": return "unsorted"
+    default: return preference
+    }
   }
 
   static func shortcut(_ function: Int) -> String? {
@@ -54,7 +139,7 @@ struct ListingOrder: Equatable, Sendable {
   }
 
   /// Keep folders together regardless of the direction used for the selected property.
-  func sorted(_ rows: [Entry]) throws -> [Entry] {
+  func sorted(_ rows: [Entry], metadata: [String: ListingMetadata] = [:]) throws -> [Entry] {
     guard key != "unsorted" else { return rows }
     var comparisons = 0
     var extensions = [String: String]()
@@ -67,6 +152,12 @@ struct ListingOrder: Equatable, Sendable {
       comparisons += 1
       if comparisons % 1024 == 0 { try Task.checkCancellation() }
       if a.folder != b.folder { return a.folder }
+      if !metadata.isEmpty,
+        let result = (metadata[a.id] ?? ListingMetadata()).precedes(
+          metadata[b.id] ?? ListingMetadata(), key: key, ascending: ascending)
+      {
+        return result
+      }
       let x = ascending ? a : b
       let y = ascending ? b : a
       switch key {
@@ -83,8 +174,24 @@ struct ListingOrder: Equatable, Sendable {
   }
 
   /// Cancel superseded work when changing folders or clicking consecutive columns.
-  func backgroundSort(_ rows: [Entry]) async -> [Entry]? {
-    let work = Task.detached(priority: .userInitiated) { try sorted(rows) }
+  func backgroundSort(_ rows: [Entry], cached: [String: ListingMetadata] = [:]) async
+    -> (rows: [Entry], metadata: [String: ListingMetadata])?
+  {
+    let work = Task.detached(priority: .userInitiated) {
+      var values = cached
+      if let group = metadataGroup {
+        for entry in rows {
+          try Task.checkCancellation()
+          if group == "counts" && (!entry.folder || entry.attributes.contains("L")) { continue }
+          if values[entry.id] == nil {
+            values[entry.id] = try autoreleasepool {
+              try ListingMetadata.read(entry.id, group: group)
+            }
+          }
+        }
+      }
+      return (try sorted(rows, metadata: values), values)
+    }
     return await withTaskCancellationHandler {
       let result = try? await work.value
       return Task.isCancelled ? nil : result
@@ -149,13 +256,15 @@ struct Listing: NSViewRepresentable {
       column.width = width
       column.resizingMask =
         key == "name" ? [.autoresizingMask, .userResizingMask] : [.userResizingMask]
-      if !Self.extras.contains(key) {
-        column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: true)
+      column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: true)
+      if ["size", "packed", "folders", "files"].contains(key) {
+        column.headerCell.alignment = .right
       }
-      if key == "size" || key == "packed" { column.headerCell.alignment = .right }
       table.addTableColumn(column)
     }
-    table.sortDescriptors = [NSSortDescriptor(key: ListingOrder.property(sortKey), ascending: true)]
+    table.sortDescriptors = [
+      NSSortDescriptor(key: ListingOrder.property(sortKey, archive: archive), ascending: true)
+    ]
     let menu = NSMenu()
     for column in table.tableColumns.dropFirst() {
       let item = menu.addItem(
@@ -357,6 +466,7 @@ struct Listing: NSViewRepresentable {
     private var items: [Entry] = []
     private var syncing = false
     private var sortTask: Task<Void, Never>?
+    private var activeMetadataGroup: String?
     private var displayedSelection = Set<String>()
     private var language: String?
     var offset = 1
@@ -445,7 +555,8 @@ struct Listing: NSViewRepresentable {
       let grid: NSTableView.GridLineStyle =
         value.gridLines ? [.solidHorizontalGridLineMask, .solidVerticalGridLineMask] : []
       if table.gridStyleMask != grid { table.gridStyleMask = grid }
-      let reload = force || owner.rows != value.rows || owner.archive != value.archive
+      let changedSource = owner.archive != value.archive
+      let reload = force || owner.rows != value.rows || changedSource
       owner = value
       syncing = true
       defer { syncing = false }
@@ -465,11 +576,12 @@ struct Listing: NSViewRepresentable {
           item.state = column.isHidden ? .off : .on
         }
       }
-      let resort = lastSort != value.sortKey
+      let resort = lastSort != value.sortKey || changedSource
       if resort {
         lastSort = value.sortKey
         table.sortDescriptors = [
-          NSSortDescriptor(key: ListingOrder.property(value.sortKey), ascending: true)
+          NSSortDescriptor(
+            key: ListingOrder.property(value.sortKey, archive: value.archive), ascending: true)
         ]
       }
       if reload { clearMetadata() }
@@ -539,19 +651,25 @@ struct Listing: NSViewRepresentable {
       sortTask?.cancel()
       let descriptor = table.sortDescriptors.first
       let order = ListingOrder(
-        key: descriptor?.key ?? "unsorted", ascending: descriptor?.ascending ?? true)
+        key: ListingOrder.property(descriptor?.key ?? "unsorted", archive: owner.archive),
+        ascending: descriptor?.ascending ?? true)
       let source = owner.rows
-      if source.count < 512 || order.key == "unsorted" {
+      let group = order.metadataGroup
+      activeMetadataGroup = group
+      if group == nil && (source.count < 512 || order.key == "unsorted") {
         display((try? order.sorted(source)) ?? source, in: table, reset: newFolder)
         return
       }
       // Never let an old directory accept clicks while its replacement is being sorted.
-      if newFolder { display([], in: table, reset: true) }
+      if newFolder { display(group == nil ? [] : source, in: table, reset: true) }
+      let cached = group.flatMap { values[$0] } ?? [:]
       sortTask = Task { @MainActor [weak self, weak table] in
-        guard let rows = await order.backgroundSort(source), !Task.isCancelled,
+        guard let result = await order.backgroundSort(source, cached: cached), !Task.isCancelled,
           let self, let table
         else { return }
-        self.display(rows, in: table, reset: newFolder)
+        self.activeMetadataGroup = nil
+        if let group { self.values[group] = result.metadata }
+        self.display(result.rows, in: table, reset: newFolder)
       }
     }
 
@@ -604,11 +722,13 @@ struct Listing: NSViewRepresentable {
     private var generation = 0
     private var pending = [String: Set<String>]()
     private var scheduled = false
-    private var values = [String: [String: String]]()
+    private var values = [String: [String: ListingMetadata]]()
+    private var loading = [String: Set<String>]()
 
     private func clearMetadata() {
       generation += 1
       pending.removeAll()
+      loading.removeAll()
       queue.cancelAllOperations()
       values.removeAll(keepingCapacity: false)
     }
@@ -617,11 +737,13 @@ struct Listing: NSViewRepresentable {
       let id = entry.id
       let counts = key == "files" || key == "folders"
       if counts && (!entry.folder || entry.attributes.contains("L")) { return "" }
-      if let value = values[id]?[key] {
-        return key == "created" || key == "accessed" ? date(value) : value
-      }
+      guard let group = ListingMetadata.group(key) else { return "" }
+      if let value = values[group]?[id] { return render(value, key: key) }
+      // An active sort already reads this group for every row. Do not send a
+      // second directory enumeration to the viewport queue.
+      if activeMetadataGroup == group || loading[group]?.contains(id) == true { return "" }
       // Skip transient rows when a scroll gesture crosses many pages.
-      pending[id, default: []].insert(counts ? "counts" : key == "comment" ? key : "dates")
+      pending[id, default: []].insert(group)
       if !scheduled {
         scheduled = true
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self] in
@@ -654,58 +776,46 @@ struct Listing: NSViewRepresentable {
       }
     }
 
+    private func render(_ value: ListingMetadata, key: String) -> String {
+      switch key {
+      case "created", "accessed":
+        guard let timestamp = key == "created" ? value.created : value.accessed else { return "" }
+        return lastFormat == "utc"
+          ? utc.string(from: timestamp) : date(local.string(from: timestamp))
+      case "files": return value.files.map(String.init) ?? ""
+      case "folders": return value.folders.map(String.init) ?? ""
+      case "comment": return value.comment ?? ""
+      default: return ""
+      }
+    }
+
     private func fetch(_ id: String, group: String) {
-      let counts = group == "counts"
-      let requested =
-        counts ? ["folders", "files"] : group == "comment" ? ["comment"] : ["created", "accessed"]
-      for field in requested { values[id, default: [:]][field] = "" }
-      let f = local
+      guard activeMetadataGroup != group, values[group]?[id] == nil,
+        loading[group, default: []].insert(id).inserted
+      else {
+        return
+      }
       let version = generation
       queue.addOperation { [weak self] in
-        let file = URL(fileURLWithPath: id)
-        var result = [String: String]()
-        if counts {
-          if let children = try? FileManager.default.contentsOfDirectory(
-            at: file, includingPropertiesForKeys: [.isDirectoryKey])
-          {
-            let folders = children.reduce(0) {
-              $0
-                + (((try? $1.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true)
-                  ? 1 : 0)
-            }
-            result = ["folders": String(folders), "files": String(children.count - folders)]
-          }
-        } else if group == "comment" {
-          if let item = MDItemCreate(nil, id as CFString),
-            let comment = MDItemCopyAttribute(item, kMDItemFinderComment) as? String
-          {
-            result["comment"] = comment
-          }
-        } else if let dates = try? file.resourceValues(forKeys: [
-          .creationDateKey, .contentAccessDateKey,
-        ]) {
-          result["created"] = dates.creationDate.map(f.string)
-          result["accessed"] = dates.contentAccessDate.map(f.string)
-        }
-        guard !result.isEmpty else { return }
-        let loaded = result
+        let loaded = (try? ListingMetadata.read(id, group: group)) ?? ListingMetadata()
         DispatchQueue.main.async { [weak self] in
           guard let self, self.generation == version, let table = self.activeTable else { return }
-          self.values[id, default: [:]].merge(loaded) { _, new in new }
+          self.loading[group]?.remove(id)
+          guard self.values[group]?[id] == nil else { return }
+          self.values[group, default: [:]][id] = loaded
           let visible = self.displayedRows(table)
           guard
             let target = Range(visible)?.first(where: {
               self.items.indices.contains($0 - self.offset) && self.items[$0 - self.offset].id == id
             })
           else { return }
-          for (field, text) in loaded {
+          for field in Listing.extras where ListingMetadata.group(field) == group {
             let col = table.column(withIdentifier: NSUserInterfaceItemIdentifier(field))
             if col >= 0,
               let cell = table.view(atColumn: col, row: target, makeIfNecessary: false)
                 as? NSTableCellView
             {
-              cell.textField?.stringValue =
-                (field == "created" || field == "accessed") ? self.date(text) : text
+              cell.textField?.stringValue = self.render(loaded, key: field)
             }
           }
         }
@@ -763,7 +873,7 @@ struct Listing: NSViewRepresentable {
       let label = NSTextField(labelWithString: "")
       label.font = .systemFont(ofSize: 12)
       label.lineBreakMode = .byTruncatingTail
-      label.alignment = key == "size" || key == "packed" ? .right : .left
+      label.alignment = ["size", "packed", "folders", "files"].contains(key) ? .right : .left
       let inset: CGFloat = key == "name" ? 21 : 1
       label.frame = NSRect(x: inset, y: 1, width: column.width - inset - 2, height: 17)
       label.autoresizingMask = [.width]

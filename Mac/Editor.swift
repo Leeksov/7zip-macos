@@ -1,14 +1,76 @@
 import AppKit
 import SwiftUI
 
-// Read a bounded amount even if the file is growing during the read.
+enum EditorEncoding: String, CaseIterable {
+  case utf8 = "UTF-8"
+  case little = "UTF-16 LE"
+  case big = "UTF-16 BE"
+  case cyrillic = "Windows-1251"
+  case western = "Windows-1252"
+  var codec: String.Encoding {
+    switch self {
+    case .utf8: return .utf8
+    case .little: return .utf16LittleEndian
+    case .big: return .utf16BigEndian
+    case .cyrillic: return .windowsCP1251
+    case .western: return .windowsCP1252
+    }
+  }
+  var signature: Data {
+    switch self {
+    case .utf8: return Data([0xef, 0xbb, 0xbf])
+    case .little: return Data([0xff, 0xfe])
+    case .big: return Data([0xfe, 0xff])
+    default: return Data()
+    }
+  }
+  static func detect(_ data: Data) -> EditorEncoding {
+    for enc in [EditorEncoding.little, .big, .utf8] where data.starts(with: enc.signature) {
+      return enc
+    }
+    return .utf8
+  }
+  func decode(_ data: Data) -> String? {
+    guard let text = String(data: data, encoding: codec), !text.utf8.contains(0),
+      text.data(using: codec, allowLossyConversion: false) == data
+    else { return nil }
+    return text
+  }
+  func encode(_ text: String) throws -> Data {
+    guard let data = text.data(using: codec, allowLossyConversion: false),
+      let recovered = decode(data), recovered.utf8.elementsEqual(text.utf8)
+    else {
+      throw EditorIssue.lossy
+    }
+    return data
+  }
+}
+
+enum EditorIssue: LocalizedError {
+  case lossy, changed, decode, range, missing
+  var errorDescription: String? {
+    switch self {
+    case .lossy:
+      return tr("The selected encoding cannot represent all characters. The file was not saved.")
+    case .changed: return tr("The file changed on disk. Your edits have not been saved.")
+    case .decode: return tr("Cannot display this page in the selected encoding.")
+    case .range: return tr("Position outside the file.")
+    case .missing: return tr("Text not found.")
+    }
+  }
+}
+
 struct EditorFile {
-  static let maxText = 2 * 1024 * 1024
+  static let maxText = 16 * 1024 * 1024
   static let pageSize = 4096
+  static let chunk = 256 * 1024
   let url: URL
   let size: UInt64
   let original: Data?
   let text: String?
+  let encoding: EditorEncoding
+  let mark: Data
+  var paged: Bool { size > Self.maxText }
 
   private static func openRegular(_ url: URL) throws -> FileHandle {
     let fd = Darwin.open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
@@ -21,33 +83,70 @@ struct EditorFile {
     return h
   }
 
-  init(_ url: URL) throws {
+  init(_ url: URL, as requested: EditorEncoding? = nil) throws {
     self.url = url
     let file = try Self.openRegular(url)
     defer { try? file.close() }
     size = try file.seekToEnd()
-    if size <= Self.maxText {
-      try file.seek(toOffset: 0)
-      let data = try file.read(upToCount: Self.maxText + 1) ?? Data()
-      if data.count == size, !data.contains(0), let string = String(data: data, encoding: .utf8) {
-        original = data
-        text = string
-        return
+    try file.seek(toOffset: 0)
+    let count = size > Self.maxText ? Self.chunk : Int(size)
+    let data = try file.read(upToCount: count) ?? Data()
+    guard data.count == count else { throw EditorIssue.changed }
+    let enc = requested ?? EditorEncoding.detect(data)
+    encoding = enc
+    mark = data.starts(with: enc.signature) ? enc.signature : Data()
+    original = size <= Self.maxText ? data : nil
+    if size > Self.maxText {
+      text = try? Self.window(file, offset: 0, size: size, encoding: enc, skip: mark.count)
+    } else {
+      text = enc.decode(Data(data.dropFirst(mark.count)))
+    }
+  }
+
+  // Page boundaries move right to avoid splitting UTF-8 or UTF-16 surrogate pairs.
+  static func window(
+    _ file: FileHandle, offset: UInt64, size: UInt64, encoding: EditorEncoding, skip: Int
+  ) throws -> String {
+    func boundary(_ point: UInt64) throws -> UInt64 {
+      if point >= size { return size }
+      if point == 0 { return UInt64(skip) }
+      try file.seek(toOffset: point)
+      let sample = try file.read(upToCount: 4) ?? Data()
+      switch encoding {
+      case .utf8: return point + UInt64(sample.prefix(while: { $0 & 0xc0 == 0x80 }).count)
+      case .little, .big:
+        guard sample.count >= 2 else { return point }
+        let high = sample[encoding == .little ? 1 : 0]
+        return point + ((0xdc...0xdf).contains(high) ? 2 : 0)
+      default: return point
       }
     }
-    original = nil
-    text = nil
+    let first = try boundary(offset)
+    let last = try boundary(offset + UInt64(chunk))
+    guard last >= first else { throw EditorIssue.range }
+    try file.seek(toOffset: first)
+    let data = try file.read(upToCount: Int(last - first)) ?? Data()
+    guard let value = encoding.decode(data) else { throw EditorIssue.decode }
+    return value
+  }
+
+  func page(_ offset: UInt64) throws -> String {
+    guard offset <= size else { throw EditorIssue.range }
+    let file = try Self.openRegular(url)
+    defer { try? file.close() }
+    return try Self.window(file, offset: offset, size: size, encoding: encoding, skip: mark.count)
   }
 
   func save(_ value: String) throws {
-    guard let original else { throw CocoaError(.fileWriteNoPermission) }
+    guard let original, text != nil else { throw CocoaError(.fileWriteNoPermission) }
+    let output = try mark + encoding.encode(value)
     let file = try Self.openRegular(url)
     defer { try? file.close() }
-    guard try file.seekToEnd() == original.count else { throw CocoaError(.fileWriteFileExists) }
+    guard try file.seekToEnd() == original.count else { throw EditorIssue.changed }
     try file.seek(toOffset: 0)
     let current = try file.read(upToCount: original.count + 1) ?? Data()
-    guard current == original else { throw CocoaError(.fileWriteFileExists) }
-    try Data(value.utf8).write(to: url, options: .atomic)
+    guard current == original else { throw EditorIssue.changed }
+    try output.write(to: url, options: .atomic)
   }
 
   func hex(_ offset: UInt64) throws -> String {
@@ -71,9 +170,46 @@ struct EditorFile {
     }
     return lines.joined(separator: "\n")
   }
+
+  static func find(_ query: String, in text: String, after cursor: Int, exact: Bool) throws
+    -> NSRange
+  {
+    let source = text as NSString
+    let pos = min(max(0, cursor), source.length)
+    let flags: NSString.CompareOptions = exact ? [] : .caseInsensitive
+    var range = source.range(
+      of: query, options: flags, range: NSRange(location: pos, length: source.length - pos))
+    if range.location == NSNotFound { range = source.range(of: query, options: flags) }
+    guard !query.isEmpty, range.location != NSNotFound else { throw EditorIssue.missing }
+    return range
+  }
+  static func line(_ number: Int, in text: String) throws -> NSRange {
+    guard number > 0 else { throw EditorIssue.range }
+    let source = text as NSString
+    var pos = 0
+    for _ in 1..<number {
+      guard pos < source.length else { throw EditorIssue.range }
+      let end = NSMaxRange(source.lineRange(for: NSRange(location: pos, length: 0)))
+      if end == source.length && ![10, 13, 0x2028, 0x2029].contains(source.character(at: end - 1)) {
+        throw EditorIssue.range
+      }
+      pos = end
+    }
+    return source.lineRange(for: NSRange(location: pos, length: 0))
+  }
 }
 
+private final class EditorFocus {
+  weak var view: NSTextView?
+  func reveal(_ range: NSRange) {
+    guard let view, NSMaxRange(range) <= (view.string as NSString).length else { return }
+    view.window?.makeFirstResponder(view)
+    view.setSelectedRange(range)
+    view.scrollRangeToVisible(range)
+  }
+}
 private struct EditorField: NSViewRepresentable {
+  let focus: EditorFocus
   @Binding var value: String
   let writable: Bool
   final class Delegate: NSObject, NSTextViewDelegate {
@@ -88,6 +224,7 @@ private struct EditorField: NSViewRepresentable {
     let scroll = NSTextView.scrollableTextView()
     guard let view = scroll.documentView as? NSTextView else { return scroll }
     view.delegate = context.coordinator
+    focus.view = view
     view.isRichText = false
     view.isEditable = writable
     view.isSelectable = true
@@ -98,6 +235,7 @@ private struct EditorField: NSViewRepresentable {
     view.isAutomaticSpellingCorrectionEnabled = false
     view.isContinuousSpellCheckingEnabled = false
     view.isAutomaticLinkDetectionEnabled = false
+    view.layoutManager?.allowsNonContiguousLayout = true
     view.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
     view.textContainerInset = NSSize(width: 5, height: 7)
     view.isHorizontallyResizable = true
@@ -142,12 +280,23 @@ struct Editor: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.colorScheme) private var mode
   @State private var document: EditorFile?
+  @State private var focus = EditorFocus()
   @State private var value = ""
+  @State private var hex = false
   @State private var offset: UInt64 = 0
   @State private var failure = ""
   @State private var confirm = false
-  private var writable: Bool { editable && document?.text != nil }
+  @State private var query = ""
+  @State private var target = ""
+  @State private var exact = false
+  private enum Field { case query, target }
+  @FocusState private var active: Field?
+  private var writable: Bool {
+    editable && !hex && document?.original != nil && document?.text != nil
+  }
   private var dirty: Bool { writable && !value.utf8.elementsEqual((document?.text ?? "").utf8) }
+  private var paginated: Bool { hex || document?.paged == true }
+  private var stride: UInt64 { UInt64(hex ? EditorFile.pageSize : EditorFile.chunk) }
   private func close() { if dirty { confirm = true } else { dismiss() } }
   private func save() {
     guard let document, writable else { return }
@@ -156,53 +305,142 @@ struct Editor: View {
       onSave()
     } catch { failure = error.localizedDescription }
   }
-  private func page(_ start: UInt64) {
+  private func load(_ encoding: EditorEncoding? = nil) {
+    guard !dirty else { return }
     do {
-      value = try document?.hex(start) ?? ""
+      let d = try EditorFile(URL(fileURLWithPath: path), as: encoding)
+      if encoding != nil && d.text == nil { throw EditorIssue.decode }
+      value = try d.text ?? d.hex(0)
+      document = d
+      offset = 0
+      hex = d.text == nil
+    } catch { failure = error.localizedDescription }
+  }
+  private func page(_ start: UInt64) {
+    guard let d = document else { return }
+    do {
+      value = try hex ? d.hex(start) : d.page(start)
       offset = start
     } catch { failure = error.localizedDescription }
+  }
+  private func find() {
+    let start = focus.view.map { NSMaxRange($0.selectedRange()) } ?? 0
+    do { focus.reveal(try EditorFile.find(query, in: value, after: start, exact: exact)) } catch {
+      failure = error.localizedDescription
+    }
+  }
+  private func go() {
+    do {
+      let s = target.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+      if paginated {
+        let n = s.hasPrefix("0x") ? UInt64(s.dropFirst(2), radix: 16) : UInt64(s)
+        guard let n, let d = document, n < d.size else { throw EditorIssue.range }
+        let base = n / stride * stride
+        page(base)
+        let relative = Int(n - base)
+        let pos: Int
+        if hex {
+          pos = (relative / 16) * 80 + 14 + (relative % 16) * 3
+        } else {
+          var count = Int(base == 0 ? d.mark.count : 0)
+          var index = 0
+          for scalar in value.unicodeScalars {
+            if count >= relative { break }
+            switch d.encoding {
+            case .utf8: count += scalar.utf8.count
+            case .little, .big: count += scalar.utf16.count * 2
+            default: count += 1
+            }
+            index += scalar.utf16.count
+          }
+          pos = index
+        }
+        DispatchQueue.main.async { focus.reveal(NSRange(location: pos, length: hex ? 2 : 0)) }
+      } else {
+        guard let n = Int(s) else { throw EditorIssue.range }
+        focus.reveal(try EditorFile.line(n, in: value))
+      }
+    } catch { failure = error.localizedDescription }
+  }
+  private var toolbar: some View {
+    HStack(spacing: 8) {
+      Picker("", selection: Binding(get: { document?.encoding ?? .utf8 }, set: { load($0) })) {
+        ForEach(EditorEncoding.allCases, id: \.self) { e in Text(e.rawValue).tag(e) }
+      }.labelsHidden().frame(width: 142).disabled(dirty)
+      Toggle(
+        "HEX",
+        isOn: Binding(
+          get: { hex },
+          set: { enabled in
+            if enabled {
+              guard !dirty, let d = document else { return }
+              do {
+                value = try d.hex(0)
+                offset = 0
+                hex = true
+              } catch { failure = error.localizedDescription }
+            } else {
+              load(document?.encoding)
+            }
+          })
+      ).disabled(dirty)
+      Divider()
+      TextField(paginated ? tr("Find on page") : tr("Find"), text: $query).focused(
+        $active, equals: .query
+      ).onSubmit { find() }
+      Toggle("Aa", isOn: $exact).help(tr("Match case"))
+      Button(tr("Find Next"), action: find).keyboardShortcut("g").disabled(query.isEmpty)
+      Divider()
+      TextField(paginated ? tr("Byte offset") : tr("Line"), text: $target).focused(
+        $active, equals: .target
+      ).onSubmit { go() }.frame(width: 119)
+      Button(tr("Go to"), action: go).disabled(target.isEmpty)
+    }.textFieldStyle(.squareBorder).padding(.horizontal, 10).frame(height: 34)
+      .background {
+        Button("") { active = .query }.keyboardShortcut("f").opacity(0)
+        Button("") { active = .target }.keyboardShortcut("g", modifiers: [.command, .option])
+          .opacity(0)
+      }
+  }
+  private var footer: some View {
+    HStack {
+      if let d = document {
+        Text(d.size.formatted() + " B")
+        if !d.mark.isEmpty { Text("BOM") }
+        if paginated {
+          Divider()
+          Button("◀") { page(offset - stride) }.disabled(offset == 0)
+          Text(String(format: "0x%08llX", offset))
+          Text("/ " + String(format: "0x%08llX", d.size))
+          Button("▶") { page(offset + stride) }.disabled(offset + stride >= d.size)
+        }
+        if !writable { Text(tr("Read-only")) }
+      }
+      Spacer()
+      if writable { Button(tr("Save"), action: save).keyboardShortcut("s").disabled(!dirty) }
+      Button(tr("Close"), action: close).keyboardShortcut(.cancelAction)
+    }.padding(.horizontal, 10).frame(height: 36)
   }
   var body: some View {
     VStack(spacing: 0) {
       ZStack(alignment: .leading) {
         Text(
-          URL(fileURLWithPath: path).lastPathComponent + " — "
+          (dirty ? "* " : "") + URL(fileURLWithPath: path).lastPathComponent + " — "
             + (writable ? tr("Edit File") : tr("View File"))
         )
         .lineLimit(1).truncationMode(.middle).padding(.horizontal, 42).frame(maxWidth: .infinity)
         EditorClose(action: close).frame(width: 14, height: 14).padding(.leading, 12)
-      }.frame(height: 32)
-      EditorField(value: $value, writable: writable)
+      }.frame(height: 30)
+      Divider()
+      toolbar
+      EditorField(focus: focus, value: $value, writable: writable)
         .overlay(Rectangle().strokeBorder(.gray.opacity(0.65)).allowsHitTesting(false))
-      HStack {
-        if let document {
-          Text(document.text == nil ? "HEX" : "UTF-8")
-          Divider()
-          Text(document.size.formatted() + " B")
-          if document.text == nil {
-            Divider()
-            Button("◀") { page(offset - UInt64(EditorFile.pageSize)) }.disabled(offset == 0)
-            Text(String(format: "0x%08llX", offset))
-            Button("▶") { page(offset + UInt64(EditorFile.pageSize)) }.disabled(
-              offset + UInt64(EditorFile.pageSize) >= document.size)
-            Text(tr("Read-only"))
-          }
-        }
-        Spacer()
-        if writable { Button(tr("Save"), action: save).keyboardShortcut("s").disabled(!dirty) }
-        Button(tr("Close"), action: close).keyboardShortcut(.cancelAction)
-      }.padding(.horizontal, 10).frame(height: 38)
+      footer
     }
-    .font(.system(size: 12)).frame(width: 805, height: 505)
+    .font(.system(size: 12)).frame(width: 825, height: 530)
     .background(Color(white: mode == .dark ? 0.165 : 0.941))
     .interactiveDismissDisabled(dirty)
-    .onAppear {
-      do {
-        let item = try EditorFile(URL(fileURLWithPath: path))
-        document = item
-        value = try item.text ?? item.hex(0)
-      } catch { failure = error.localizedDescription }
-    }
+    .onAppear { if document == nil { load() } }
     .alert(tr("Save changes?"), isPresented: $confirm) {
       Button(tr("Save"), action: save)
       Button(tr("No"), role: .destructive) { dismiss() }

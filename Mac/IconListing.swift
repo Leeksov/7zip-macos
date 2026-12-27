@@ -9,6 +9,7 @@ struct IconListing: View {
   let up: () -> Void
   let remove: () -> Void
   let activate: () -> Void
+  var archive: Bool = true
 
   @Environment(\.colorScheme) private var scheme
   @AppStorage("showParent") private var showParent = true
@@ -23,10 +24,20 @@ struct IconListing: View {
   @State private var cursor = -1
   @State private var anchor = -1
   @State private var order = ListingOrder()
+  @State private var metadataCache: MetadataCache?
+
+  /// Keep one group so switching between file and folder counts, or the two
+  /// date columns, does not re-read the same directory.
+  private struct MetadataCache {
+    let source: [Entry]
+    let group: String
+    let values: [String: ListingMetadata]
+  }
 
   private struct Request: Equatable {
     let rows: [Entry]
     let order: ListingOrder
+    let archive: Bool
   }
 
   /// Keep hover state inside each visible tile. Moving the pointer should not
@@ -200,20 +211,28 @@ struct IconListing: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .focusable().focused($focused).focusEffectDisabled()
         .onKeyPress { handle($0, stride: count, proxy: proxy) }
-        .onChange(of: sortKey, initial: true) { _, key in
-          order = ListingOrder(key: ListingOrder.property(key))
+        .onChange(of: ListingOrder.property(sortKey, archive: archive), initial: true) { _, key in
+          order = ListingOrder(key: key)
         }
-        .task(id: Request(rows: rows, order: order)) {
+        .task(id: Request(rows: rows, order: order, archive: archive)) {
           let current = rows
-          let sort = order
+          let sort = ListingOrder(
+            key: ListingOrder.property(order.key, archive: archive), ascending: order.ascending)
+          if archive || metadataCache?.source != current { metadataCache = nil }
           let result: [Entry]
-          if current.count < 512 || sort.key == "unsorted" {
+          if sort.metadataGroup == nil && (current.count < 512 || sort.key == "unsorted") {
             guard let sorted = try? sort.sorted(current) else { return }
             result = sorted
           } else {
-            ordered = []
-            guard let sorted = await sort.backgroundSort(current), !Task.isCancelled else { return }
-            result = sorted
+            ordered = sort.metadataGroup == nil ? [] : current
+            let cached = metadataCache?.group == sort.metadataGroup ? metadataCache?.values : nil
+            guard let sorted = await sort.backgroundSort(current, cached: cached ?? [:]),
+              !Task.isCancelled
+            else { return }
+            if let group = sort.metadataGroup {
+              metadataCache = MetadataCache(source: current, group: group, values: sorted.metadata)
+            }
+            result = sorted.rows
           }
           ordered = result
           let first = selection.isEmpty ? nil : result.firstIndex { selection.contains($0.id) }

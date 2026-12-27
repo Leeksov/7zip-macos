@@ -5,12 +5,26 @@
   "64-bit": {
     "id": 1041
   },
+  "7-Zip File Manager": {
+    "ru": "Файловый менеджер 7-Zip"
+  },
   "7-Zip Help": {
     "id": 505,
     "ru": "Справка 7-Zip"
   },
   "7-Zip error": {
-    "ru": "Ошибка 7-Zip"
+    "de": "7-Zip-Fehler",
+    "es": "Error de 7-Zip",
+    "fr": "Erreur 7-Zip",
+    "it": "Errore di 7-Zip",
+    "ja": "7-Zip エラー",
+    "ko": "7-Zip 오류",
+    "pl": "Błąd 7-Zip",
+    "pt-br": "Erro do 7-Zip",
+    "ru": "Ошибка 7-Zip",
+    "uk": "Помилка 7-Zip",
+    "zh-cn": "7-Zip 错误",
+    "zh-tw": "7-Zip 錯誤"
   },
   "7-Zip error (code %@).": {
     "ru": "Ошибка 7-Zip (код %@)."
@@ -51,6 +65,20 @@
   },
   "Action": {
     "id": 7803
+  },
+  "Actual size": {
+    "de": "Originalgröße",
+    "es": "Tamaño real",
+    "fr": "Taille réelle",
+    "it": "Dimensioni reali",
+    "ja": "実際のサイズ",
+    "ko": "실제 크기",
+    "pl": "Rozmiar rzeczywisty",
+    "pt-br": "Tamanho real",
+    "ru": "Исходный размер",
+    "uk": "Фактичний розмір",
+    "zh-cn": "实际大小",
+    "zh-tw": "實際大小"
   },
   "Add": {
     "id": 7200
@@ -103,6 +131,21 @@
   },
   "Anti": {
     "id": 1021
+  },
+  "Apply": {
+    "de": "Übernehmen",
+    "es": "Aplicar",
+    "fr": "Appliquer",
+    "it": "Applica",
+    "ja": "適用",
+    "ko": "적용",
+    "pl": "Zastosuj",
+    "pt": "Aplicar",
+    "pt-br": "Aplicar",
+    "ru": "Применить",
+    "uk": "Застосувати",
+    "zh-cn": "应用",
+    "zh-tw": "套用"
   },
   "Archive": {
     "id": 4001,
@@ -158,7 +201,8 @@
     "ru": "Авто"
   },
   "Auto Refresh": {
-    "id": 738
+    "id": 738,
+    "ru": "Автообновление"
   },
   "Auto Rename": {
     "id": 3505
@@ -176,8 +220,20 @@
     "ru": "Б"
   },
   "Back": {
+    "de": "Zurück",
+    "es": "Atrás",
+    "fr": "Retour",
     "id": 735,
-    "ru": "Вернуться"
+    "it": "Indietro",
+    "ja": "戻る",
+    "ko": "뒤로",
+    "pl": "Wstecz",
+    "pt": "Voltar",
+    "pt-br": "Voltar",
+    "ru": "Назад",
+    "uk": "Назад",
+    "zh-cn": "后退",
+    "zh-tw": "上一頁"
   },
   "Background": {
     "id": 444
@@ -199,6 +255,20 @@
   },
   "Browse": {
     "id": 4070
+  },
+  "Byte offset": {
+    "de": "Byte-Offset",
+    "es": "Desplazamiento en bytes",
+    "fr": "Décalage en octets",
+    "it": "Offset in byte",
+    "ja": "バイト位置",
+    "ko": "바이트 오프셋",
+    "pl": "Przesunięcie bajtowe",
+    "pt-br": "Posição em bytes",
+    "ru": "Смещение в байтах",
+    "uk": "Зсув у байтах",
+    "zh-cn": "字节偏移",
+    "zh-tw": "位元組偏移"
   },
   "CPU": {
     "id": 1043
@@ -224,6 +294,10 @@
   "Calculate checksum": {
     "id": 553
   },
+  "Calculating checksum": {
+    "id": 7500,
+    "ru": "Вычисление контрольной суммы"
+  },
   "Cancel": {
     "id": 402
   },
@@ -233,6 +307,20 @@
   "Cannot detect file as part of split file": {
     "id": 7404
   },
+  "Cannot display this page in the selected encoding.": {
+    "de": "Diese Seite kann in der gewählten Codierung nicht angezeigt werden.",
+    "es": "No se puede mostrar esta página con la codificación seleccionada.",
+    "fr": "Impossible d’afficher cette page avec l’encodage choisi.",
+    "it": "Impossibile mostrare la pagina con la codifica scelta.",
+    "ja": "選択した文字コードではこのページを表示できません。",
+    "ko": "선택한 인코딩으로 페이지를 표시할 수 없습니다.",
+    "pl": "Nie można wyświetlić strony w wybranym kodowaniu.",
+    "pt-br": "Não é possível mostrar esta página na codificação escolhida.",
+    "ru": "Не удалось показать страницу в выбранной кодировке.",
+    "uk": "Неможливо показати цю сторінку у вибраному кодуванні.",
+    "zh-cn": "无法使用所选编码显示此页。",
+    "zh-tw": "無法以所選編碼顯示此頁。"
+  },
   "Cannot find more than one part of split file": {
     "id": 7405,
     "ru": "Не удалось найти несколько томов."
@@ -241,7 +329,18 @@
     "id": 3006
   },
   "Cannot open file": {
-    "ru": "Не удалось открыть файл"
+    "de": "Datei kann nicht geöffnet werden",
+    "es": "No se puede abrir el archivo",
+    "fr": "Impossible d’ouvrir le fichier",
+    "it": "Impossibile aprire il file",
+    "ja": "ファイルを開けません",
+    "ko": "파일을 열 수 없습니다",
+    "pl": "Nie można otworzyć pliku",
+    "pt-br": "Não foi possível abrir o arquivo",
+    "ru": "Не удалось открыть файл",
+    "uk": "Не вдалося відкрити файл",
+    "zh-cn": "无法打开文件",
+    "zh-tw": "無法開啟檔案"
   },
   "Cannot open file '{0}' as archive": {
     "id": 3005
@@ -264,6 +363,9 @@
   "Characteristics": {
     "id": 1047
   },
+  "Check the extracted files. All original entries were kept.": {
+    "ru": "Проверьте извлечённые файлы. Все исходные элементы сохранены."
+  },
   "Checksum": {
     "id": 1046
   },
@@ -275,10 +377,46 @@
     "ru": "Контрольная Сумма"
   },
   "Choose": {
-    "ru": "Выбрать"
+    "de": "Auswählen",
+    "es": "Elegir",
+    "fr": "Choisir",
+    "it": "Scegli",
+    "ja": "選択",
+    "ko": "선택",
+    "pl": "Wybierz",
+    "pt": "Escolher",
+    "pt-br": "Escolher",
+    "ru": "Выбрать",
+    "uk": "Вибрати",
+    "zh-cn": "选择",
+    "zh-tw": "選擇"
+  },
+  "Choose a destination without an existing folder named ": {
+    "ru": "Выберите папку, в которой ещё нет каталога с именем "
+  },
+  "Choose a macOS application or leave the field blank.": {
+    "ru": "Выберите приложение macOS или оставьте поле пустым."
   },
   "Choose a new .exe file for the self-extracting archive.": {
     "ru": "Выберите новый файл .exe для самораспаковывающегося архива."
+  },
+  "Choose an existing, writable working folder.": {
+    "ru": "Выберите существующую рабочую папку с правами на запись."
+  },
+  "Clear History": {
+    "de": "Verlauf löschen",
+    "es": "Borrar historial",
+    "fr": "Effacer l’historique",
+    "it": "Cancella cronologia",
+    "ja": "履歴を消去",
+    "ko": "기록 지우기",
+    "pl": "Wyczyść historię",
+    "pt": "Limpar histórico",
+    "pt-br": "Limpar histórico",
+    "ru": "Очистить историю",
+    "uk": "Очистити історію",
+    "zh-cn": "清除历史记录",
+    "zh-tw": "清除記錄"
   },
   "Clear favorites": {
     "ru": "Очистить избранное"
@@ -330,13 +468,26 @@
     "id": 552
   },
   "Compare files…": {
+    "id": 554,
     "ru": "Сравнить файлы…"
   },
   "Compare…": {
+    "id": 554,
     "ru": "Сравнить…"
   },
   "Comparing files…": {
-    "ru": "Сравнение файлов…"
+    "de": "Dateien werden verglichen…",
+    "es": "Comparando archivos…",
+    "fr": "Comparaison des fichiers…",
+    "it": "Confronto file…",
+    "ja": "ファイルを比較中…",
+    "ko": "파일 비교 중…",
+    "pl": "Porównywanie plików…",
+    "pt-br": "Comparando arquivos…",
+    "ru": "Сравнение файлов…",
+    "uk": "Порівняння файлів…",
+    "zh-cn": "正在比较文件…",
+    "zh-tw": "正在比較檔案…"
   },
   "Compress and email…": {
     "id": 2329
@@ -391,6 +542,10 @@
   "Consecutively numbered volumes will be combined into “%@”.": {
     "ru": "Тома с последовательными номерами будут объединены в файл «%@»."
   },
+  "Contents": {
+    "id": 960,
+    "ru": "Оглавление"
+  },
   "Contents…": {
     "id": 960
   },
@@ -406,6 +561,21 @@
   "Copy Link": {
     "id": 1095
   },
+  "Copy Path": {
+    "de": "Pfad kopieren",
+    "es": "Copiar ruta",
+    "fr": "Copier le chemin",
+    "it": "Copia percorso",
+    "ja": "パスをコピー",
+    "ko": "경로 복사",
+    "pl": "Kopiuj ścieżkę",
+    "pt": "Copiar caminho",
+    "pt-br": "Copiar caminho",
+    "ru": "Копировать путь",
+    "uk": "Копіювати шлях",
+    "zh-cn": "复制路径",
+    "zh-tw": "複製路徑"
+  },
   "Copy To…": {
     "id": 546
   },
@@ -415,6 +585,24 @@
   },
   "Copy to:": {
     "id": 6002
+  },
+  "Copy value": {
+    "de": "Wert kopieren",
+    "es": "Copiar valor",
+    "fr": "Copier la valeur",
+    "it": "Copia valore",
+    "ja": "値をコピー",
+    "ko": "값 복사",
+    "pl": "Kopiuj wartość",
+    "pt-br": "Copiar valor",
+    "ru": "Копировать значение",
+    "uk": "Копіювати значення",
+    "zh-cn": "复制值",
+    "zh-tw": "複製值"
+  },
+  "Copying": {
+    "id": 6004,
+    "ru": "Копирование"
   },
   "Copying…": {
     "id": 6004
@@ -429,7 +617,18 @@
     "ru": "Ошибка запуска 7zz. "
   },
   "Create": {
-    "ru": "Создать"
+    "de": "Erstellen",
+    "es": "Crear",
+    "fr": "Créer",
+    "it": "Crea",
+    "ja": "作成",
+    "ko": "생성",
+    "pl": "Utwórz",
+    "pt-br": "Criar",
+    "ru": "Создать",
+    "uk": "Створити",
+    "zh-cn": "创建",
+    "zh-tw": "建立"
   },
   "Create File": {
     "id": 6301
@@ -442,10 +641,12 @@
     "ru": "Создать ссылку"
   },
   "Create Link…": {
+    "id": 7700,
     "ru": "Создать ссылку…"
   },
   "Create SFX archive": {
-    "id": 4012
+    "id": 4012,
+    "ru": "Создать SFX-архив"
   },
   "Created": {
     "id": 1010
@@ -454,7 +655,11 @@
     "id": 1051
   },
   "Current": {
-    "id": 7606
+    "id": 7606,
+    "ru": "Текущий"
+  },
+  "Current folder": {
+    "ru": "Текущая папка"
   },
   "Dark": {
     "ru": "Тёмная"
@@ -474,11 +679,52 @@
   "Delete": {
     "id": 7205
   },
+  "Delete Temporary Files": {
+    "de": "Temporäre Dateien löschen",
+    "es": "Eliminar archivos temporales",
+    "fr": "Supprimer les fichiers temporaires",
+    "id": 910,
+    "it": "Elimina file temporanei",
+    "ja": "一時ファイルを削除",
+    "ko": "임시 파일 삭제",
+    "pl": "Usuń pliki tymczasowe",
+    "pt-br": "Excluir arquivos temporários",
+    "ru": "Удалить временные файлы",
+    "uk": "Видалити тимчасові файли",
+    "zh-cn": "删除临时文件",
+    "zh-tw": "刪除暫存檔"
+  },
   "Delete Temporary Files…": {
-    "id": 910
+    "de": "Temporäre Dateien löschen…",
+    "es": "Eliminar archivos temporales…",
+    "fr": "Supprimer les fichiers temporaires…",
+    "id": 910,
+    "it": "Elimina file temporanei…",
+    "ja": "一時ファイルを削除…",
+    "ko": "임시 파일 삭제…",
+    "pl": "Usuń pliki tymczasowe…",
+    "pt-br": "Excluir arquivos temporários…",
+    "ru": "Удалить временные файлы…",
+    "uk": "Видалити тимчасові файли…",
+    "zh-cn": "删除临时文件…",
+    "zh-tw": "刪除暫存檔…"
   },
   "Delete files after compression": {
     "id": 4019
+  },
+  "Delete the selected entries from the archive?": {
+    "de": "Ausgewählte Einträge aus dem Archiv löschen?",
+    "es": "¿Eliminar los elementos seleccionados del archivo comprimido?",
+    "fr": "Supprimer les éléments sélectionnés de l’archive ?",
+    "it": "Eliminare gli elementi selezionati dall’archivio?",
+    "ja": "選択した項目を書庫から削除しますか？",
+    "ko": "선택한 항목을 압축 파일에서 삭제할까요?",
+    "pl": "Usunąć wybrane elementy z archiwum?",
+    "pt-br": "Excluir os itens selecionados do arquivo compactado?",
+    "ru": "Удалить выбранные элементы из архива?",
+    "uk": "Видалити вибрані елементи з архіву?",
+    "zh-cn": "从压缩包中删除所选项目？",
+    "zh-tw": "從壓縮檔刪除所選項目？"
   },
   "Deleted": {
     "id": 1065
@@ -501,6 +747,9 @@
   "Deselect…": {
     "id": 604
   },
+  "Destination": {
+    "ru": "Назначение"
+  },
   "Destination folder already contains processed file.": {
     "id": 3501
   },
@@ -522,6 +771,9 @@
   "Diff:": {
     "id": 2105
   },
+  "Diff…": {
+    "id": 554
+  },
   "Directory Junction": {
     "id": 7714
   },
@@ -532,7 +784,18 @@
     "id": 4086
   },
   "Do not split": {
-    "ru": "Не разбивать"
+    "de": "Nicht aufteilen",
+    "es": "No dividir",
+    "fr": "Ne pas découper",
+    "it": "Non dividere",
+    "ja": "分割しない",
+    "ko": "분할 안 함",
+    "pl": "Nie dziel",
+    "pt-br": "Não dividir",
+    "ru": "Не разбивать",
+    "uk": "Не розбивати",
+    "zh-cn": "不分卷",
+    "zh-tw": "不分割"
   },
   "Documents": {
     "id": 7102
@@ -561,7 +824,18 @@
     "id": 1088
   },
   "Empty": {
-    "ru": "Пусто"
+    "de": "Leer",
+    "es": "Vacío",
+    "fr": "Vide",
+    "it": "Vuoto",
+    "ja": "空",
+    "ko": "비어 있음",
+    "pl": "Pusto",
+    "pt-br": "Vazio",
+    "ru": "Пусто",
+    "uk": "Порожньо",
+    "zh-cn": "空",
+    "zh-tw": "空白"
   },
   "Encrypt file names": {
     "id": 4016
@@ -574,6 +848,20 @@
   },
   "Encryption method:": {
     "id": 4015
+  },
+  "End a new folder path with /, or enter a new file name.": {
+    "de": "Schließen Sie einen neuen Ordnerpfad mit / ab oder geben Sie einen neuen Dateinamen ein.",
+    "es": "Termine la ruta de la nueva carpeta con / o introduzca un nuevo nombre de archivo.",
+    "fr": "Terminez le chemin du nouveau dossier par / ou indiquez un nouveau nom de fichier.",
+    "it": "Termina il percorso della nuova cartella con / oppure inserisci un nuovo nome file.",
+    "ja": "新規フォルダのパスの末尾に / を付けるか、新しいファイル名を入力してください。",
+    "ko": "새 폴더 경로 끝에 /를 붙이거나 새 파일 이름을 입력하세요.",
+    "pl": "Zakończ ścieżkę nowego folderu znakiem / lub podaj nową nazwę pliku.",
+    "pt-br": "Termine o caminho da nova pasta com / ou digite um novo nome de arquivo.",
+    "ru": "Завершите путь к новой папке символом / или введите новое имя файла.",
+    "uk": "Завершіть шлях до нової папки символом / або введіть нове ім’я файлу.",
+    "zh-cn": "新文件夹路径请以 / 结尾，或输入新文件名。",
+    "zh-tw": "新資料夾路徑請以 / 結尾，或輸入新檔名。"
   },
   "Enter a positive size in bytes or use the suffix K, M, G or T.": {
     "ru": "Введите положительный размер в байтах или с суффиксом K, M, G либо T."
@@ -591,7 +879,8 @@
     "ru": "Укажите параметры метода без префикса -m, например fb=64."
   },
   "Enter password": {
-    "id": 3800
+    "id": 3800,
+    "ru": "Введите пароль"
   },
   "Enter password.": {
     "id": 3801,
@@ -631,22 +920,76 @@
     "id": 557
   },
   "Export…": {
-    "ru": "Экспорт…"
+    "de": "Exportieren…",
+    "es": "Exportar…",
+    "fr": "Exporter…",
+    "it": "Esporta…",
+    "ja": "書き出す…",
+    "ko": "내보내기…",
+    "pl": "Eksportuj…",
+    "pt": "Exportar…",
+    "pt-br": "Exportar…",
+    "ru": "Экспорт…",
+    "uk": "Експортувати…",
+    "zh-cn": "导出…",
+    "zh-tw": "匯出…"
   },
   "Extended Attributes": {
-    "ru": "Расширенные атрибуты"
+    "de": "Erweiterte Attribute",
+    "es": "Atributos extendidos",
+    "fr": "Attributs étendus",
+    "it": "Attributi estesi",
+    "ja": "拡張属性",
+    "ko": "확장 속성",
+    "pl": "Atrybuty rozszerzone",
+    "pt": "Atributos estendidos",
+    "pt-br": "Atributos estendidos",
+    "ru": "Расширенные атрибуты",
+    "uk": "Розширені атрибути",
+    "zh-cn": "扩展属性",
+    "zh-tw": "延伸屬性"
   },
   "Extended Attributes…": {
-    "ru": "Расширенные атрибуты…"
+    "de": "Erweiterte Attribute…",
+    "es": "Atributos extendidos…",
+    "fr": "Attributs étendus…",
+    "it": "Attributi estesi…",
+    "ja": "拡張属性…",
+    "ko": "확장 속성…",
+    "pl": "Atrybuty rozszerzone…",
+    "pt-br": "Atributos estendidos…",
+    "ru": "Расширенные атрибуты…",
+    "uk": "Розширені атрибути…",
+    "zh-cn": "扩展属性…",
+    "zh-tw": "延伸屬性…"
   },
   "Extension": {
     "id": 1005
+  },
+  "Extra lines": {
+    "de": "Zusätzliche Zeilen",
+    "es": "Líneas adicionales",
+    "fr": "Lignes en plus",
+    "it": "Righe aggiuntive",
+    "ja": "余分な行",
+    "ko": "추가된 줄",
+    "pl": "Dodatkowe wiersze",
+    "pt": "Linhas extras",
+    "pt-br": "Linhas extras",
+    "ru": "Дополнительные строки",
+    "uk": "Зайві рядки",
+    "zh-cn": "多余的行",
+    "zh-tw": "多餘的行"
   },
   "Extract": {
     "id": 7201
   },
   "Extract Here": {
     "id": 2326
+  },
+  "Extract files": {
+    "id": 2323,
+    "ru": "Извлечь файлы"
   },
   "Extract files…": {
     "id": 2323
@@ -660,6 +1003,20 @@
   },
   "Extract to:": {
     "id": 3401
+  },
+  "Extracted to": {
+    "de": "Entpackt nach",
+    "es": "Extraído en",
+    "fr": "Extrait vers",
+    "it": "Estratto in",
+    "ja": "展開先",
+    "ko": "압축 해제 위치",
+    "pl": "Rozpakowano do",
+    "pt-br": "Extraído em",
+    "ru": "Извлечено в",
+    "uk": "Видобуто до",
+    "zh-cn": "解压到",
+    "zh-tw": "解壓縮至"
   },
   "Extracting": {
     "id": 3300
@@ -688,6 +1045,23 @@
   "File System": {
     "id": 1024
   },
+  "File already exists": {
+    "de": "Datei existiert bereits",
+    "es": "El archivo ya existe",
+    "fr": "Le fichier existe déjà",
+    "it": "Il file esiste già",
+    "ja": "ファイルは既に存在します",
+    "ko": "파일이 이미 있습니다",
+    "pl": "Plik już istnieje",
+    "pt-br": "O arquivo já existe",
+    "ru": "Файл уже существует",
+    "uk": "Файл уже існує",
+    "zh-cn": "文件已存在",
+    "zh-tw": "檔案已存在"
+  },
+  "File already exists.": {
+    "ru": "Файл уже существует."
+  },
   "File list": {
     "id": 703,
     "ru": "Список файлов"
@@ -706,7 +1080,18 @@
     "id": 1032
   },
   "Files are identical.": {
-    "ru": "Файлы идентичны."
+    "de": "Dateien sind identisch.",
+    "es": "Los archivos son idénticos.",
+    "fr": "Les fichiers sont identiques.",
+    "it": "I file sono identici.",
+    "ja": "ファイルは同一です。",
+    "ko": "파일이 동일합니다.",
+    "pl": "Pliki są identyczne.",
+    "pt-br": "Os arquivos são idênticos.",
+    "ru": "Файлы идентичны.",
+    "uk": "Файли однакові.",
+    "zh-cn": "文件相同。",
+    "zh-tw": "檔案相同。"
   },
   "Files can be added at the archive root only.": {
     "ru": "Добавление доступно в корне архива."
@@ -714,11 +1099,57 @@
   "Files:": {
     "id": 1032
   },
+  "Find": {
+    "de": "Suchen",
+    "es": "Buscar",
+    "fr": "Rechercher",
+    "it": "Trova",
+    "ja": "検索",
+    "ko": "찾기",
+    "pl": "Znajdź",
+    "pt-br": "Buscar",
+    "ru": "Найти",
+    "uk": "Знайти",
+    "zh-cn": "查找",
+    "zh-tw": "尋找"
+  },
+  "Find Next": {
+    "de": "Weitersuchen",
+    "es": "Buscar siguiente",
+    "fr": "Suivant",
+    "it": "Trova successivo",
+    "ja": "次を検索",
+    "ko": "다음 찾기",
+    "pl": "Znajdź następny",
+    "pt-br": "Buscar próxima",
+    "ru": "Найти далее",
+    "uk": "Знайти далі",
+    "zh-cn": "查找下一个",
+    "zh-tw": "尋找下一個"
+  },
+  "Find on page": {
+    "de": "Auf Seite suchen",
+    "es": "Buscar en la página",
+    "fr": "Sur la page",
+    "it": "Cerca nella pagina",
+    "ja": "ページ内検索",
+    "ko": "페이지에서 찾기",
+    "pl": "Znajdź na stronie",
+    "pt-br": "Buscar na página",
+    "ru": "Найти на странице",
+    "uk": "Знайти на сторінці",
+    "zh-cn": "页内查找",
+    "zh-tw": "在此頁尋找"
+  },
+  "Finish editing in the external app, then click OK to update this archive.": {
+    "ru": "Завершите редактирование во внешнем приложении и нажмите OK, чтобы обновить архив."
+  },
   "Flat View": {
     "id": 731
   },
   "Folder": {
-    "id": 1006
+    "id": 1006,
+    "ru": "Папка"
   },
   "Folder name:": {
     "id": 6302
@@ -739,6 +1170,21 @@
   "Foreground": {
     "id": 445
   },
+  "Forward": {
+    "de": "Vor",
+    "es": "Adelante",
+    "fr": "Suivant",
+    "it": "Avanti",
+    "ja": "進む",
+    "ko": "앞으로",
+    "pl": "Dalej",
+    "pt": "Avançar",
+    "pt-br": "Avançar",
+    "ru": "Вперёд",
+    "uk": "Уперед",
+    "zh-cn": "前进",
+    "zh-tw": "下一頁"
+  },
   "Free Space": {
     "id": 1057
   },
@@ -750,10 +1196,25 @@
     "id": 3411
   },
   "Full row select": {
-    "id": 2504
+    "id": 2504,
+    "ru": "Выделять всю строку"
   },
   "GB": {
     "ru": "ГБ"
+  },
+  "Go to": {
+    "de": "Gehe zu",
+    "es": "Ir a",
+    "fr": "Aller à",
+    "it": "Vai a",
+    "ja": "移動",
+    "ko": "이동",
+    "pl": "Przejdź do",
+    "pt-br": "Ir para",
+    "ru": "Перейти",
+    "uk": "Перейти",
+    "zh-cn": "转到",
+    "zh-tw": "前往"
   },
   "Group": {
     "id": 1026
@@ -776,6 +1237,36 @@
   "Help": {
     "id": 505
   },
+  "Hide": {
+    "de": "Ausblenden",
+    "es": "Ocultar",
+    "fr": "Masquer",
+    "it": "Nascondi",
+    "ja": "隠す",
+    "ko": "가리기",
+    "pl": "Ukryj",
+    "pt": "Ocultar",
+    "pt-br": "Ocultar",
+    "ru": "Скрыть",
+    "uk": "Приховати",
+    "zh-cn": "隐藏",
+    "zh-tw": "隱藏"
+  },
+  "Home": {
+    "de": "Startseite",
+    "es": "Inicio",
+    "fr": "Accueil",
+    "it": "Inizio",
+    "ja": "ホーム",
+    "ko": "홈",
+    "pl": "Strona główna",
+    "pt": "Início",
+    "pt-br": "Início",
+    "ru": "Главная",
+    "uk": "Головна",
+    "zh-cn": "主页",
+    "zh-tw": "首頁"
+  },
   "Host OS": {
     "id": 1023
   },
@@ -787,10 +1278,24 @@
   },
   "Incorrect password. Try again.": {
     "id": 3729,
-    "ru": "Неверный пароль. Повторите ввод"
+    "ru": "Неверный пароль. Повторите ввод."
   },
   "Incorrect volume size": {
     "id": 7307
+  },
+  "Index": {
+    "de": "Index",
+    "es": "Índice",
+    "fr": "Index",
+    "it": "Indice",
+    "ja": "索引",
+    "ko": "색인",
+    "pl": "Indeks",
+    "pt-br": "Índice",
+    "ru": "Указатель",
+    "uk": "Покажчик",
+    "zh-cn": "索引",
+    "zh-tw": "索引"
   },
   "Info": {
     "id": 7206
@@ -810,6 +1315,20 @@
   "KB": {
     "ru": "КБ"
   },
+  "Keyword": {
+    "de": "Stichwort",
+    "es": "Palabra clave",
+    "fr": "Mot-clé",
+    "it": "Parola chiave",
+    "ja": "キーワード",
+    "ko": "키워드",
+    "pl": "Słowo kluczowe",
+    "pt-br": "Palavra-chave",
+    "ru": "Ключевое слово",
+    "uk": "Ключове слово",
+    "zh-cn": "关键字",
+    "zh-tw": "關鍵字"
+  },
   "Label": {
     "id": 1059
   },
@@ -825,11 +1344,60 @@
   "Large Icons": {
     "id": 700
   },
+  "Large icons": {
+    "ru": "Крупные значки"
+  },
+  "Large page support depends on the operating system.": {
+    "ru": "Поддержка больших страниц памяти зависит от операционной системы."
+  },
+  "Larger text": {
+    "de": "Text vergrößern",
+    "es": "Ampliar texto",
+    "fr": "Agrandir le texte",
+    "it": "Ingrandisci testo",
+    "ja": "文字を大きく",
+    "ko": "텍스트 확대",
+    "pl": "Powiększ tekst",
+    "pt-br": "Aumentar texto",
+    "ru": "Увеличить текст",
+    "uk": "Збільшити текст",
+    "zh-cn": "放大文本",
+    "zh-tw": "放大文字"
+  },
   "Leave archive": {
     "ru": "Выйти из архива"
   },
+  "License": {
+    "de": "Lizenz",
+    "es": "Licencia",
+    "fr": "Licence",
+    "it": "Licenza",
+    "ja": "ライセンス",
+    "ko": "라이선스",
+    "pl": "Licencja",
+    "pt": "Licença",
+    "pt-br": "Licença",
+    "ru": "Лицензия",
+    "uk": "Ліцензія",
+    "zh-cn": "许可证",
+    "zh-tw": "授權條款"
+  },
   "Light": {
     "ru": "Светлая"
+  },
+  "Line": {
+    "de": "Zeile",
+    "es": "Línea",
+    "fr": "Ligne",
+    "it": "Riga",
+    "ja": "行",
+    "ko": "줄",
+    "pl": "Wiersz",
+    "pt-br": "Linha",
+    "ru": "Строка",
+    "uk": "Рядок",
+    "zh-cn": "行",
+    "zh-tw": "行"
   },
   "Link": {
     "id": 7700
@@ -846,6 +1414,10 @@
   "Links": {
     "id": 1037
   },
+  "Link…": {
+    "id": 558,
+    "ru": "Ссылка…"
+  },
   "List": {
     "id": 702
   },
@@ -861,6 +1433,20 @@
   },
   "Mask:": {
     "id": 6404
+  },
+  "Match case": {
+    "de": "Groß-/Kleinschreibung beachten",
+    "es": "Distinguir mayúsculas de minúsculas",
+    "fr": "Respecter la casse",
+    "it": "Maiuscole/minuscole",
+    "ja": "大文字と小文字を区別",
+    "ko": "대소문자 구분",
+    "pl": "Uwzględnij wielkość liter",
+    "pt-br": "Diferenciar maiúsculas de minúsculas",
+    "ru": "Учитывать регистр",
+    "uk": "Враховувати регістр",
+    "zh-cn": "区分大小写",
+    "zh-tw": "區分大小寫"
   },
   "Maximum": {
     "id": 4054
@@ -891,6 +1477,21 @@
   "Method": {
     "id": 1022
   },
+  "Missing lines": {
+    "de": "Fehlende Zeilen",
+    "es": "Líneas faltantes",
+    "fr": "Lignes manquantes",
+    "it": "Righe mancanti",
+    "ja": "不足している行",
+    "ko": "누락된 줄",
+    "pl": "Brakujące wiersze",
+    "pt": "Linhas ausentes",
+    "pt-br": "Linhas ausentes",
+    "ru": "Недостающие строки",
+    "uk": "Відсутні рядки",
+    "zh-cn": "缺少的行",
+    "zh-tw": "缺少的行"
+  },
   "Mode": {
     "id": 1053
   },
@@ -902,6 +1503,20 @@
   },
   "Move To…": {
     "id": 547
+  },
+  "Move the selected temporary folders to Trash?": {
+    "de": "Ausgewählte temporäre Ordner in den Papierkorb legen?",
+    "es": "¿Mover las carpetas temporales seleccionadas a la papelera?",
+    "fr": "Placer les dossiers temporaires sélectionnés dans la corbeille ?",
+    "it": "Spostare le cartelle temporanee selezionate nel Cestino?",
+    "ja": "選択した一時フォルダをゴミ箱に入れますか？",
+    "ko": "선택한 임시 폴더를 휴지통으로 이동할까요?",
+    "pl": "Przenieść wybrane foldery tymczasowe do Kosza?",
+    "pt-br": "Mover as pastas temporárias selecionadas para o Lixo?",
+    "ru": "Переместить выбранные временные папки в Корзину?",
+    "uk": "Перемістити вибрані тимчасові папки до Смітника?",
+    "zh-cn": "将选中的临时文件夹移到废纸篓？",
+    "zh-tw": "將所選暫存資料夾移到垃圾桶？"
   },
   "Move to": {
     "id": 6003,
@@ -916,6 +1531,10 @@
   "Move to:": {
     "id": 6003
   },
+  "Moving": {
+    "id": 6005,
+    "ru": "Перемещение"
+  },
   "Moving…": {
     "id": 6005
   },
@@ -928,14 +1547,19 @@
   "Name": {
     "id": 1004
   },
+  "Name 2": {
+    "ru": "Имя 2"
+  },
   "Network": {
     "id": 7101
   },
   "New File": {
-    "id": 6305
+    "id": 6305,
+    "ru": "Новый файл"
   },
   "New Folder": {
-    "id": 6304
+    "id": 6304,
+    "ru": "Новая папка"
   },
   "No": {
     "id": 407
@@ -947,11 +1571,42 @@
   "No extended attributes.": {
     "ru": "Нет расширенных атрибутов."
   },
+  "No matches": {
+    "de": "Keine Treffer",
+    "es": "Sin resultados",
+    "fr": "Aucun résultat",
+    "it": "Nessun risultato",
+    "ja": "該当なし",
+    "ko": "결과 없음",
+    "pl": "Brak wyników",
+    "pt-br": "Nenhum resultado",
+    "ru": "Ничего не найдено",
+    "uk": "Збігів немає",
+    "zh-cn": "无匹配项",
+    "zh-tw": "找不到相符項目"
+  },
   "No pathnames": {
     "id": 3412
   },
+  "No pathnames puts all files in one folder. Ask before overwrite lets you replace, skip or rename files when names match.": {
+    "ru": "В режиме «Без путей» файлы помещаются в одну папку. Если для перезаписи выбрано «С подтверждением», при совпадении имён вы сможете заменить, пропустить или переименовать файл."
+  },
   "No pathnames puts all files in one folder. If names match, the new file is renamed by default. Overwrite without prompt replaces existing files.": {
     "ru": "Режим «Без путей» помещает все файлы в одну папку. По умолчанию при совпадении имён новый файл получает другое имя. Режим «Без подтверждения» заменяет существующие файлы."
+  },
+  "No temporary files to delete.": {
+    "de": "Keine temporären Dateien vorhanden.",
+    "es": "No hay archivos temporales para eliminar.",
+    "fr": "Aucun fichier temporaire à supprimer.",
+    "it": "Nessun file temporaneo da eliminare.",
+    "ja": "削除する一時ファイルはありません。",
+    "ko": "삭제할 임시 파일이 없습니다.",
+    "pl": "Brak plików tymczasowych do usunięcia.",
+    "pt-br": "Não há arquivos temporários para excluir.",
+    "ru": "Нет временных файлов для удаления.",
+    "uk": "Немає тимчасових файлів для видалення.",
+    "zh-cn": "没有要删除的临时文件。",
+    "zh-tw": "沒有要刪除的暫存檔。"
   },
   "No to All": {
     "id": 441
@@ -963,7 +1618,8 @@
     "id": 4053
   },
   "Number of CPU threads:": {
-    "id": 4009
+    "id": 4009,
+    "ru": "Число потоков:"
   },
   "OK": {
     "id": 401
@@ -983,17 +1639,62 @@
   "Open Root Folder": {
     "id": 734
   },
+  "Open With": {
+    "de": "Öffnen mit",
+    "es": "Abrir con",
+    "fr": "Ouvrir avec",
+    "it": "Apri con",
+    "ja": "このアプリケーションで開く",
+    "ko": "다음으로 열기",
+    "pl": "Otwórz za pomocą",
+    "pt": "Abrir com",
+    "pt-br": "Abrir com",
+    "ru": "Открыть с помощью",
+    "uk": "Відкрити за допомогою",
+    "zh-cn": "打开方式",
+    "zh-tw": "打開方式"
+  },
   "Open archive": {
     "id": 2322
   },
   "Open archive…": {
     "id": 2322
   },
+  "Open as": {
+    "de": "Öffnen als",
+    "es": "Abrir como",
+    "fr": "Ouvrir en tant que",
+    "it": "Apri come",
+    "ja": "形式を指定して開く",
+    "ko": "형식을 지정하여 열기",
+    "pl": "Otwórz jako",
+    "pt": "Abrir como",
+    "pt-br": "Abrir como",
+    "ru": "Открыть как",
+    "uk": "Відкрити як",
+    "zh-cn": "打开为",
+    "zh-tw": "開啟為"
+  },
+  "Opening": {
+    "id": 3303,
+    "ru": "Открытие"
+  },
   "Opening…": {
     "id": 3303
   },
   "Operation cancelled.": {
-    "ru": "Операция отменена."
+    "de": "Vorgang abgebrochen.",
+    "es": "Operación cancelada.",
+    "fr": "Opération annulée.",
+    "it": "Operazione annullata.",
+    "ja": "操作をキャンセルしました。",
+    "ko": "작업을 취소했습니다.",
+    "pl": "Anulowano operację.",
+    "pt-br": "Operação cancelada.",
+    "ru": "Операция отменена.",
+    "uk": "Операцію скасовано.",
+    "zh-cn": "操作已取消。",
+    "zh-tw": "操作已取消。"
   },
   "Operation completed with warnings.": {
     "id": 1072,
@@ -1007,6 +1708,9 @@
   },
   "Output truncated.": {
     "ru": "Вывод сокращён."
+  },
+  "Overwrite": {
+    "ru": "Перезаписать"
   },
   "Overwrite mode": {
     "id": 3420,
@@ -1055,7 +1759,18 @@
     "id": 3410
   },
   "Path not found": {
-    "ru": "Путь не найден"
+    "de": "Pfad nicht gefunden",
+    "es": "Ruta no encontrada",
+    "fr": "Chemin introuvable",
+    "it": "Percorso non trovato",
+    "ja": "パスが見つかりません",
+    "ko": "경로를 찾을 수 없습니다",
+    "pl": "Nie znaleziono ścieżki",
+    "pt-br": "Caminho não encontrado",
+    "ru": "Путь не найден",
+    "uk": "Шлях не знайдено",
+    "zh-cn": "找不到路径",
+    "zh-tw": "找不到路徑"
   },
   "Path not found\n": {
     "ru": "Путь не найден\n"
@@ -1072,6 +1787,35 @@
   "Position": {
     "id": 1029
   },
+  "Position outside the file.": {
+    "de": "Position außerhalb der Datei.",
+    "es": "Posición fuera del archivo.",
+    "fr": "Position hors du fichier.",
+    "it": "Posizione al di fuori del file.",
+    "ja": "ファイルの範囲外です。",
+    "ko": "파일 범위를 벗어났습니다.",
+    "pl": "Pozycja poza plikiem.",
+    "pt-br": "Posição fora do arquivo.",
+    "ru": "Позиция за пределами файла.",
+    "uk": "Позиція поза межами файлу.",
+    "zh-cn": "位置超出文件范围。",
+    "zh-tw": "位置超出檔案範圍。"
+  },
+  "Print": {
+    "de": "Drucken",
+    "es": "Imprimir",
+    "fr": "Imprimer",
+    "it": "Stampa",
+    "ja": "印刷",
+    "ko": "인쇄",
+    "pl": "Drukuj",
+    "pt": "Imprimir",
+    "pt-br": "Imprimir",
+    "ru": "Печать",
+    "uk": "Друк",
+    "zh-cn": "打印",
+    "zh-tw": "列印"
+  },
   "Processed:": {
     "id": 3904
   },
@@ -1080,6 +1824,20 @@
   },
   "Properties": {
     "id": 6600
+  },
+  "Property": {
+    "de": "Eigenschaft",
+    "es": "Propiedad",
+    "fr": "Propriété",
+    "it": "Proprietà",
+    "ja": "プロパティ",
+    "ko": "속성",
+    "pl": "Właściwość",
+    "pt-br": "Propriedade",
+    "ru": "Свойство",
+    "uk": "Властивість",
+    "zh-cn": "属性",
+    "zh-tw": "屬性"
   },
   "Provider": {
     "id": 1061
@@ -1121,6 +1879,10 @@
   "Rename": {
     "id": 545
   },
+  "Renaming": {
+    "id": 6006,
+    "ru": "Переименование"
+  },
   "Renaming…": {
     "id": 6006
   },
@@ -1129,6 +1891,12 @@
   },
   "Repeat selected action for current operation": {
     "id": 7802
+  },
+  "Replace": {
+    "ru": "Заменить"
+  },
+  "Replace All": {
+    "ru": "Заменить все"
   },
   "Replace files?": {
     "id": 3500,
@@ -1153,10 +1921,51 @@
     "ru": "Сохранить"
   },
   "Save changes?": {
-    "ru": "Сохранить изменения?"
+    "de": "Änderungen sichern?",
+    "es": "¿Guardar los cambios?",
+    "fr": "Enregistrer les modifications ?",
+    "it": "Salvare le modifiche?",
+    "ja": "変更を保存しますか？",
+    "ko": "변경사항을 저장할까요?",
+    "pl": "Zachować zmiany?",
+    "pt": "Salvar alterações?",
+    "pt-br": "Salvar alterações?",
+    "ru": "Сохранить изменения?",
+    "uk": "Зберегти зміни?",
+    "zh-cn": "保存更改？",
+    "zh-tw": "儲存變更？"
   },
   "Scanning…": {
     "id": 3304
+  },
+  "Search": {
+    "de": "Suchen",
+    "es": "Buscar",
+    "fr": "Rechercher",
+    "it": "Cerca",
+    "ja": "検索",
+    "ko": "검색",
+    "pl": "Szukaj",
+    "pt": "Pesquisar",
+    "pt-br": "Pesquisar",
+    "ru": "Поиск",
+    "uk": "Пошук",
+    "zh-cn": "搜索",
+    "zh-tw": "搜尋"
+  },
+  "Search topics": {
+    "de": "Themen suchen",
+    "es": "Buscar temas",
+    "fr": "Rechercher des rubriques",
+    "it": "Cerca argomenti",
+    "ja": "トピックを検索",
+    "ko": "주제 검색",
+    "pl": "Szukaj tematów",
+    "pt-br": "Pesquisar tópicos",
+    "ru": "Поиск по темам",
+    "uk": "Пошук за темами",
+    "zh-cn": "搜索主题",
+    "zh-tw": "搜尋主題"
   },
   "Sector Size": {
     "id": 1052
@@ -1176,7 +1985,18 @@
     "ru": "Выберите обычный файл."
   },
   "Select a second file": {
-    "ru": "Выберите второй файл"
+    "de": "Zweite Datei wählen",
+    "es": "Elija un segundo archivo",
+    "fr": "Choisissez un second fichier",
+    "it": "Scegli un secondo file",
+    "ja": "2 番目のファイルを選択",
+    "ko": "두 번째 파일 선택",
+    "pl": "Wybierz drugi plik",
+    "pt-br": "Escolha o segundo arquivo",
+    "ru": "Выберите второй файл",
+    "uk": "Виберіть другий файл",
+    "zh-cn": "选择第二个文件",
+    "zh-tw": "選擇第二個檔案"
   },
   "Select an archive.": {
     "id": 2322,
@@ -1218,14 +2038,31 @@
   "Short Name": {
     "id": 1050
   },
+  "Show": {
+    "de": "Einblenden",
+    "es": "Mostrar",
+    "fr": "Afficher",
+    "it": "Mostra",
+    "ja": "表示",
+    "ko": "표시",
+    "pl": "Pokaż",
+    "pt": "Mostrar",
+    "pt-br": "Mostrar",
+    "ru": "Показать",
+    "uk": "Показати",
+    "zh-cn": "显示",
+    "zh-tw": "顯示"
+  },
   "Show \"..\" item": {
-    "id": 2501
+    "id": 2501,
+    "ru": "Показывать элемент «..»"
   },
   "Show Buttons Text": {
     "id": 753
   },
   "Show grid lines": {
-    "id": 2505
+    "id": 2505,
+    "ru": "Показывать разделители"
   },
   "Show hidden files": {
     "ru": "Показывать скрытые файлы"
@@ -1237,7 +2074,8 @@
     "id": 3803
   },
   "Show real file icons": {
-    "id": 2502
+    "id": 2502,
+    "ru": "Показывать значки файлов"
   },
   "Show system menu": {
     "id": 2503
@@ -1247,6 +2085,12 @@
   },
   "Size": {
     "id": 1007
+  },
+  "Skip": {
+    "ru": "Пропустить"
+  },
+  "Skip All": {
+    "ru": "Пропустить все"
   },
   "Skip archive unpacking": {
     "id": 7821
@@ -1260,11 +2104,40 @@
   "Small Icons": {
     "id": 701
   },
+  "Smaller text": {
+    "de": "Text verkleinern",
+    "es": "Reducir texto",
+    "fr": "Réduire le texte",
+    "it": "Riduci testo",
+    "ja": "文字を小さく",
+    "ko": "텍스트 축소",
+    "pl": "Pomniejsz tekst",
+    "pt-br": "Diminuir texto",
+    "ru": "Уменьшить текст",
+    "uk": "Зменшити текст",
+    "zh-cn": "缩小文本",
+    "zh-tw": "縮小文字"
+  },
   "Solid": {
     "id": 4073
   },
   "Solid block size:": {
     "id": 4008
+  },
+  "Sort": {
+    "de": "Sortieren",
+    "es": "Ordenar",
+    "fr": "Trier",
+    "it": "Ordina",
+    "ja": "並べ替え",
+    "ko": "정렬",
+    "pl": "Sortuj",
+    "pt": "Ordenar",
+    "pt-br": "Ordenar",
+    "ru": "Сортировка",
+    "uk": "Сортування",
+    "zh-cn": "排序",
+    "zh-tw": "排序"
   },
   "Specified volume size: {0} bytes.\nAre you sure you want to split archive into such volumes?": {
     "id": 7308
@@ -1352,7 +2225,19 @@
     "id": 1081
   },
   "Subfolder": {
-    "ru": "Подпапка"
+    "de": "Unterordner",
+    "es": "Subcarpeta",
+    "fr": "Sous-dossier",
+    "it": "Sottocartella",
+    "ja": "サブフォルダ",
+    "ko": "하위 폴더",
+    "pl": "Podfolder",
+    "pt": "Subpasta",
+    "pt-br": "Subpasta",
+    "ru": "Подпапка",
+    "uk": "Вкладена папка",
+    "zh-cn": "子文件夹",
+    "zh-tw": "子資料夾"
   },
   "Symbolic Link": {
     "id": 1054
@@ -1392,11 +2277,39 @@
   "Testing": {
     "id": 3302
   },
+  "Text not found.": {
+    "de": "Text nicht gefunden.",
+    "es": "No se encontró el texto.",
+    "fr": "Texte introuvable.",
+    "it": "Testo non trovato.",
+    "ja": "テキストが見つかりません。",
+    "ko": "텍스트를 찾을 수 없습니다.",
+    "pl": "Nie znaleziono tekstu.",
+    "pt-br": "Texto não encontrado.",
+    "ru": "Текст не найден.",
+    "uk": "Текст не знайдено.",
+    "zh-cn": "未找到文本。",
+    "zh-tw": "找不到文字。"
+  },
   "The archive cannot replace one of its input files.": {
     "ru": "Архив не может заменять исходные файлы."
   },
   "The archive is open with offset": {
     "id": 3019
+  },
+  "The file changed on disk. Your edits have not been saved.": {
+    "de": "Die Datei wurde auf dem Datenträger geändert. Ihre Änderungen wurden nicht gesichert.",
+    "es": "El archivo cambió en el disco. No se guardaron tus cambios.",
+    "fr": "Le fichier sur le disque a changé. Vos modifications n’ont pas été enregistrées.",
+    "it": "Il file su disco è cambiato. Modifiche non salvate.",
+    "ja": "ディスク上のファイルが変更されたため、編集内容は保存されませんでした。",
+    "ko": "디스크의 파일이 변경되어 편집 내용을 저장하지 않았습니다.",
+    "pl": "Plik na dysku uległ zmianie. Nie zapisano zmian.",
+    "pt-br": "O arquivo mudou no disco. Suas alterações não foram salvas.",
+    "ru": "Файл на диске изменился. Ваши правки не сохранены.",
+    "uk": "Файл на диску змінився. Ваші зміни не збережено.",
+    "zh-cn": "磁盘上的文件已更改。你的编辑未保存。",
+    "zh-tw": "磁碟上的檔案已變更。編輯內容未儲存。"
   },
   "The file is open as {0} archive": {
     "id": 3018
@@ -1418,6 +2331,20 @@
   },
   "The operation was blocked by 7-Zip.": {
     "id": 7810
+  },
+  "The selected encoding cannot represent all characters. The file was not saved.": {
+    "de": "Nicht alle Zeichen lassen sich in der gewählten Codierung darstellen. Die Datei wurde nicht gesichert.",
+    "es": "La codificación seleccionada no admite todos los caracteres. No se guardó el archivo.",
+    "fr": "L’encodage sélectionné ne prend pas en charge tous les caractères. Le fichier n’a pas été enregistré.",
+    "it": "La codifica scelta non supporta tutti i caratteri. File non salvato.",
+    "ja": "選択した文字コードでは表せない文字があるため、ファイルは保存されませんでした。",
+    "ko": "선택한 인코딩이 모든 문자를 지원하지 않아 파일을 저장하지 않았습니다.",
+    "pl": "Wybrane kodowanie nie obsługuje wszystkich znaków. Nie zapisano pliku.",
+    "pt-br": "A codificação escolhida não aceita todos os caracteres. O arquivo não foi salvo.",
+    "ru": "Выбранная кодировка не поддерживает все символы. Файл не сохранён.",
+    "uk": "Вибране кодування не підтримує всі символи. Файл не збережено.",
+    "zh-cn": "所选编码无法表示全部字符。文件未保存。",
+    "zh-tw": "所選編碼無法表示所有字元。檔案未儲存。"
   },
   "The system cannot allocate the required amount of memory": {
     "id": 3000
@@ -1491,8 +2418,33 @@
     "id": 3725,
     "ru": "Неожиданный конец файла."
   },
+  "Unknown": {
+    "de": "Unbekannt",
+    "es": "Desconocido",
+    "fr": "Inconnu",
+    "it": "Sconosciuto",
+    "ja": "不明",
+    "ko": "알 수 없음",
+    "pl": "Nieznane",
+    "pt-br": "Desconhecido",
+    "ru": "Неизвестно",
+    "uk": "Невідомо",
+    "zh-cn": "未知",
+    "zh-tw": "未知"
+  },
   "Unofficial macOS port": {
-    "ru": "Неофициальный порт для macOS"
+    "de": "Inoffizielle macOS-Version",
+    "es": "Versión no oficial para macOS",
+    "fr": "Version non officielle pour macOS",
+    "it": "Versione non ufficiale per macOS",
+    "ja": "非公式 macOS 版",
+    "ko": "비공식 macOS 버전",
+    "pl": "Nieoficjalna wersja na macOS",
+    "pt-br": "Versão não oficial para macOS",
+    "ru": "Неофициальная версия для macOS",
+    "uk": "Неофіційна версія для macOS",
+    "zh-cn": "非官方 macOS 版本",
+    "zh-tw": "非官方 macOS 版本"
   },
   "Unpack Size": {
     "id": 1078
@@ -1515,11 +2467,25 @@
   "Up One Level": {
     "id": 735
   },
+  "Update": {
+    "ru": "Обновить"
+  },
   "Update and add files": {
     "id": 4061
   },
   "Update archive?": {
-    "ru": "Обновить архив?"
+    "de": "Archiv aktualisieren?",
+    "es": "¿Actualizar el archivo comprimido?",
+    "fr": "Mettre à jour l’archive ?",
+    "it": "Aggiornare l’archivio?",
+    "ja": "書庫を更新しますか？",
+    "ko": "압축 파일을 업데이트할까요?",
+    "pl": "Zaktualizować archiwum?",
+    "pt-br": "Atualizar o arquivo compactado?",
+    "ru": "Обновить архив?",
+    "uk": "Оновити архів?",
+    "zh-cn": "更新压缩包？",
+    "zh-tw": "更新壓縮檔？"
   },
   "Update mode:": {
     "id": 4002
@@ -1541,6 +2507,20 @@
   },
   "User": {
     "id": 1025
+  },
+  "Value": {
+    "de": "Wert",
+    "es": "Valor",
+    "fr": "Valeur",
+    "it": "Valore",
+    "ja": "値",
+    "ko": "값",
+    "pl": "Wartość",
+    "pt-br": "Valor",
+    "ru": "Значение",
+    "uk": "Значення",
+    "zh-cn": "值",
+    "zh-tw": "值"
   },
   "Version": {
     "id": 1033
@@ -1591,7 +2571,8 @@
     "id": 4007
   },
   "Working folder": {
-    "id": 2401
+    "id": 2401,
+    "ru": "Рабочая папка"
   },
   "Would you like to replace the existing file": {
     "id": 3502
@@ -1624,6 +2605,20 @@
   },
   "allowed memory usage limit": {
     "id": 7813
+  },
+  "bytes": {
+    "de": "Byte",
+    "es": "bytes",
+    "fr": "octets",
+    "it": "byte",
+    "ja": "バイト",
+    "ko": "바이트",
+    "pl": "bajtów",
+    "pt-br": "bytes",
+    "ru": "байт",
+    "uk": "байтів",
+    "zh-cn": "字节",
+    "zh-tw": "位元組"
   },
   "e.g. 100M": {
     "ru": "Например, 100M"

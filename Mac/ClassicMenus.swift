@@ -100,6 +100,7 @@ struct SelectionCommands: View {
 }
 
 struct SortCommands: View {
+  var archive: Bool
   @AppStorage("sortKey") private var sort = "name"
   var body: some View {
     Picker(tr("Sort"), selection: $sort) {
@@ -107,6 +108,13 @@ struct SortCommands: View {
       Text(tr("Type") + "\tCtrl+F4").tag("type")
       Text(tr("Modified") + "\tCtrl+F5").tag("modified")
       Text(tr("Size") + "\tCtrl+F6").tag("size")
+      if !archive {
+        Text(tr("Created")).tag("created")
+        Text(tr("Accessed")).tag("accessed")
+        Text(tr("Comment")).tag("comment")
+        Text(tr("Folders")).tag("folders")
+        Text(tr("Files")).tag("files")
+      }
       Text(tr("Unsorted") + "\tCtrl+F7").tag("none")
     }.pickerStyle(.inline)
   }

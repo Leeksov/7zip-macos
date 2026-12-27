@@ -40,6 +40,51 @@ private enum ArchiveInput {
   }
 }
 
+// Only retain destination directories and explicitly listed non-destructive choices.
+// Never serialize a dialog, command line, password, file name, or SFX module path.
+private enum DestinationHistory: String {
+  case add = "archive.recentDirectories"
+  case extract = "extract.recentDirectories"
+
+  var paths: [String] {
+    UserDefaults.standard.stringArray(forKey: rawValue) ?? []
+  }
+
+  func remember(_ path: String) {
+    let directory = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL.path
+    let temporary = FileManager.default.temporaryDirectory.standardizedFileURL.path
+    guard !directory.hasPrefix(temporary + "/") else { return }
+    let previous = paths.filter { $0 != directory }
+    UserDefaults.standard.set([directory] + previous.prefix(15), forKey: rawValue)
+  }
+
+  func clear() { UserDefaults.standard.removeObject(forKey: rawValue) }
+}
+
+private struct CompressionOptions: Codable {
+  var level: Int
+  var method: String
+  var dictionary: Int
+  var word: Int
+  var block: String
+  var threads: Int
+  var memoryLimit: String
+
+  private static func key(_ format: String) -> String { "archive.compression." + format }
+
+  static func saved(for format: String) -> Self? {
+    guard let data = UserDefaults.standard.data(forKey: key(format)) else { return nil }
+    return try? JSONDecoder().decode(Self.self, from: data)
+  }
+
+  func save(for format: String) {
+    if let data = try? JSONEncoder().encode(self) {
+      UserDefaults.standard.set(data, forKey: Self.key(format))
+      UserDefaults.standard.set(format, forKey: "archive.lastFormat")
+    }
+  }
+}
+
 private enum DialogColors {
   static func face(_ mode: ColorScheme) -> Color { Color(white: mode == .dark ? 0.165 : 0.941) }
   static func edge(_ mode: ColorScheme) -> Color { Color(white: mode == .dark ? 0.45 : 0.65) }
@@ -190,10 +235,34 @@ private struct DialogMenu<T: Hashable>: View {
 private struct PathEntry: View {
   @Binding var path: String
   var folder: Bool
+  @State private var recents: [String] = []
+  private var history: DestinationHistory { folder ? .extract : .add }
   var body: some View {
     HStack {
-      TextField("", text: $path)
-        .accessibilityLabel(folder ? tr("Extract to") : tr("Archive"))
+      HStack(spacing: 0) {
+        TextField("", text: $path)
+          .accessibilityLabel(folder ? tr("Extract to") : tr("Archive"))
+        Menu {
+          ForEach(recents, id: \.self) { directory in
+            Button(directory) {
+              let name = (path as NSString).lastPathComponent
+              path =
+                folder || name.isEmpty
+                ? directory : (directory as NSString).appendingPathComponent(name)
+            }
+          }
+          Divider()
+          Button(tr("Clear History")) {
+            history.clear()
+            recents = []
+          }
+        } label: {
+          Image(systemName: "chevron.down")
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 24, height: 22)
+        .disabled(recents.isEmpty).help(tr("Folders History"))
+        .accessibilityLabel(tr("Folders History"))
+      }.onAppear { recents = history.paths }
       Button("…") {
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
         if folder {
@@ -252,7 +321,7 @@ struct ExtractDialog: View {
   @State private var password = ""
   @State private var visible = false
   @State private var command = "x"
-  @State private var overwrite = "-aou"
+  @State private var overwrite = "-ask"
   @State private var eliminate = false
   @State private var subfolder = false
   @State private var folder = ""
@@ -265,6 +334,11 @@ struct ExtractDialog: View {
     _path = State(initialValue: split ? url.deletingLastPathComponent().path : path)
     _folder = State(initialValue: split ? url.lastPathComponent : "")
     _subfolder = State(initialValue: split)
+    let prefs = UserDefaults.standard
+    _command = State(initialValue: prefs.bool(forKey: "extract.flatten") ? "e" : "x")
+    _eliminate = State(initialValue: prefs.bool(forKey: "extract.eliminateDuplicateRoot"))
+    let prior = prefs.string(forKey: "extract.conflicts") ?? "-ask"
+    _overwrite = State(initialValue: ["-aou", "-aos"].contains(prior) ? prior : "-ask")
     self.onRun = onRun
   }
 
@@ -289,6 +363,13 @@ struct ExtractDialog: View {
     }
     var switches = [command, overwrite]
     if command == "x" && eliminate { switches.append("-spe") }
+    let prefs = UserDefaults.standard
+    prefs.set(command == "e", forKey: "extract.flatten")
+    prefs.set(eliminate, forKey: "extract.eliminateDuplicateRoot")
+    // Replacing and renaming existing files require an explicit choice each time.
+    prefs.set(
+      ["-aou", "-aos"].contains(overwrite) ? overwrite : "-ask", forKey: "extract.conflicts")
+    DestinationHistory.extract.remember((path as NSString).expandingTildeInPath)
     onRun(destination, switches, password)
   }
 
@@ -312,6 +393,7 @@ struct ExtractDialog: View {
           DialogMenu(
             title: tr("Overwrite mode"), value: $overwrite,
             items: [
+              ("-ask", tr("Ask before overwrite")),
               ("-aoa", tr("Overwrite without prompt")), ("-aos", tr("Skip existing files")),
               ("-aou", tr("Auto rename")),
               ("-aot", tr("Auto rename existing files")),
@@ -327,7 +409,7 @@ struct ExtractDialog: View {
       Divider()
       DialogButtons(
         help: tr(
-          "No pathnames puts all files in one folder. If names match, the new file is renamed by default. Overwrite without prompt replaces existing files."
+          "No pathnames puts all files in one folder. Ask before overwrite lets you replace, skip or rename files when names match."
         ), run: run)
     }.frame(width: 589).modifier(DialogWindow(title: tr("Extract")))
       .alert(tr("Password is too long or contains a line break."), isPresented: $invalidPassword) {
@@ -379,9 +461,23 @@ struct AddDialog: View {
   private var sfx: Bool { module != nil && format == "7z" }
 
   init(path: String, inputs: [String] = [], onRun: @escaping (String, [String], String) -> Void) {
-    _path = State(initialValue: path)
     self.inputs = inputs
     self.onRun = onRun
+    let last = UserDefaults.standard.string(forKey: "archive.lastFormat") ?? "7z"
+    let single = inputs.count == 1 && !ArchiveInput.isDirectory(inputs[0])
+    let valid = Self.formats.contains(last) && (single || !["gzip", "bzip2", "xz"].contains(last))
+    let selected = valid && (path as NSString).pathExtension.lowercased() == "7z" ? last : "7z"
+    let choices = Self.defaults(for: selected)
+    _format = State(initialValue: selected)
+    _path = State(initialValue: Self.replacingExtension(of: path, from: "7z", to: selected))
+    _method = State(initialValue: choices.method)
+    _level = State(initialValue: choices.level)
+    _word = State(initialValue: choices.word)
+    _dictionary = State(initialValue: choices.dictionary)
+    _threads = State(initialValue: choices.threads)
+    _block = State(initialValue: choices.block)
+    _memoryLimit = State(initialValue: choices.memoryLimit)
+    _headers = State(initialValue: UserDefaults.standard.bool(forKey: "archive.encryptNames"))
   }
 
   private func chooseModule() {
@@ -391,7 +487,11 @@ struct AddDialog: View {
     guard picker.runModal() == .OK, let url = picker.url else { return }
     guard ArchiveInput.isWindowsModule(url) else { return fail(picker.message ?? "") }
     module = url
-    if method == "BZip2" { method = "LZMA2" }
+    if method == "BZip2" {
+      method = "LZMA2"
+      dictionary = 0
+      word = 0
+    }
     update = ""
     if (path as NSString).pathExtension.lowercased() == "7z" {
       path = (path as NSString).deletingPathExtension
@@ -425,10 +525,11 @@ struct AddDialog: View {
       .help(tr("Select the original Windows 7-Zip module (7z.sfx)."))
   }
 
-  private let formats = ["7z", "zip", "tar", "wim", "xz", "gzip", "bzip2"]
-  private var methods: [String] {
+  private static let formats = ["7z", "zip", "tar", "wim", "xz", "gzip", "bzip2"]
+  private var methods: [String] { Self.methods(for: format).filter { !sfx || $0 != "BZip2" } }
+  private static func methods(for format: String) -> [String] {
     switch format {
-    case "7z": return sfx ? ["LZMA2", "LZMA", "PPMd"] : ["LZMA2", "LZMA", "PPMd", "BZip2"]
+    case "7z": return ["LZMA2", "LZMA", "PPMd", "BZip2"]
     case "zip": return ["Deflate", "Deflate64", "BZip2", "LZMA", "PPMd"]
     case "tar": return ["GNU", "POSIX"]
     case "xz": return ["LZMA2"]
@@ -437,18 +538,64 @@ struct AddDialog: View {
     default: return ["Copy"]
     }
   }
+  private static func defaults(for format: String) -> CompressionOptions {
+    let available = methods(for: format)
+    let storeOnly = ["tar", "wim"].contains(format)
+    guard let saved = CompressionOptions.saved(for: format),
+      available.contains(saved.method), [0, 1, 3, 5, 7, 9].contains(saved.level),
+      !storeOnly || saved.level == 0,
+      (0...1024).contains(saved.dictionary), (0...273).contains(saved.word),
+      (0...ProcessInfo.processInfo.activeProcessorCount).contains(saved.threads),
+      ["", "10%", "25%", "50%", "75%", "80%", "90%", "100%"].contains(saved.memoryLimit),
+      ["", "off", "1m", "16m", "128m", "1g", "4g", "on"].contains(saved.block)
+    else {
+      return CompressionOptions(
+        level: storeOnly ? 0 : 5, method: available[0],
+        dictionary: 0, word: 0, block: "", threads: 0, memoryLimit: "")
+    }
+    return saved
+  }
+
+  private static func replacingExtension(of path: String, from old: String, to new: String)
+    -> String
+  {
+    let ext = ["gzip": "gz", "bzip2": "bz2"]
+    guard old != new, (path as NSString).pathExtension.lowercased() == (ext[old] ?? old) else {
+      return path
+    }
+    return (path as NSString).deletingPathExtension + "." + (ext[new] ?? new)
+  }
+
+  private func changeFormat(from old: String, to new: String) {
+    if module != nil { disableModule() }
+    path = Self.replacingExtension(of: path, from: old, to: new)
+    let saved = Self.defaults(for: new)
+    method = saved.method
+    level = saved.level
+    dictionary = saved.dictionary
+    word = saved.word
+    threads = saved.threads
+    block = saved.block
+    memoryLimit = saved.memoryLimit
+    encryption = "AES256"
+  }
+
   private var encryptable: Bool { format == "7z" || format == "zip" }
   private var compressible: Bool { !["tar", "wim"].contains(format) }
   private var lzma: Bool { method.hasPrefix("LZMA") && level != 0 }
   private var allowsLimit: Bool { ["7z", "zip", "xz"].contains(format) && level > 0 }
   private var dictionaryChoices: [(Int, String)] {
-    var choices = [(0, tr("Auto"))]
+    var choices: [(Int, String)] = [(0, tr("Auto"))]
     if method == "BZip2" {
-      choices += (1...9).map { ($0 * 100, String($0 * 100) + " " + tr("KB")) }
+      for unit in 1...9 {
+        let value: Int = unit * 100
+        choices.append((value, String(value) + " " + tr("KB")))
+      }
     } else if lzma || method == "PPMd" {
       let maximum = method == "PPMd" && format == "zip" ? 256 : 1024
-      choices += [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024].filter { $0 <= maximum }.map {
-        ($0, String($0) + " " + tr("MB"))
+      let values: [Int] = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
+      for value in values where value <= maximum {
+        choices.append((value, String(value) + " " + tr("MB")))
       }
     }
     return choices
@@ -566,7 +713,16 @@ struct AddDialog: View {
       if format == "zip" { switches.append("-mem=" + encryption) }
     }
     switches += extra.map { "-m" + $0 }
-    onRun((path as NSString).expandingTildeInPath, switches, password)
+    let target = (path as NSString).expandingTildeInPath
+    DestinationHistory.add.remember((target as NSString).deletingLastPathComponent)
+    CompressionOptions(
+      level: level, method: method, dictionary: dictionary, word: word,
+      block: block, threads: threads, memoryLimit: memoryLimit
+    ).save(for: format)
+    if format == "7z" && !password.isEmpty {
+      UserDefaults.standard.set(headers, forKey: "archive.encryptNames")
+    }
+    onRun(target, switches, password)
   }
 
   private func row<T: Hashable>(_ label: String, _ value: Binding<T>, _ items: [(T, String)])
@@ -594,19 +750,25 @@ struct AddDialog: View {
       return ("≈ \(packed) " + tr("MB"), "≈ \(size) " + tr("MB"))
     }
     guard lzma else { return ("—", "—") }
-    let d =
-      dictionary > 0 ? Double(dictionary) : ([1: 0.25, 3: 4, 5: 32, 7: 128, 9: 256][level] ?? 32)
+    let defaults: [Int: Double] = [1: 0.25, 3: 4, 5: 32, 7: 128, 9: 256]
+    let d: Double = dictionary > 0 ? Double(dictionary) : (defaults[level] ?? 32)
     let pair = level >= 5 && n > 1
-    let workers = method == "LZMA" && format != "zip" ? 1 : max(1, n / (pair ? 2 : 1))
-    let hash = max(level < 5 ? 1 : 0.25, d * (d > 32 ? 1 : 2))
-    let base = hash + d * (level >= 5 ? 8 : 4) + (pair ? 8 : 2)
-    let chunk = max(d, min(256, max(1, d * 4)))
-    var total = level == 9 ? 29.0 : 0
+    let serial = method == "LZMA" && format != "zip"
+    let workers: Int = serial ? 1 : max(1, n / (pair ? 2 : 1))
+    let scale: Double = d > 32 ? 1 : 2
+    let hash: Double = max(level < 5 ? 1.0 : 0.25, d * scale)
+    let tree: Double = level >= 5 ? 8 : 4
+    let base: Double = hash + d * tree + (pair ? 8.0 : 2.0)
+    let chunk: Double = max(d, min(256.0, max(1.0, d * 4.0)))
+    var total: Double = level == 9 ? 29 : 0
     if workers == 1 || method == "LZMA" {
-      total +=
-        Double(workers) * (base + (d + 0.0625 + (pair ? 1 : 0)) * 1.5 + (workers > 1 ? 64 : 0))
+      let buffers: Double = (d + 0.0625 + (pair ? 1.0 : 0.0)) * 1.5
+      let extra: Double = workers > 1 ? 64 : 0
+      total += Double(workers) * (base + buffers + extra)
     } else {
-      total += Double(workers) * (base + chunk) + Double(workers + workers / 8 + 1) * chunk
+      let queued = workers + workers / 8 + 1
+      total += Double(workers) * (base + chunk)
+      total += Double(queued) * chunk
     }
     return ("≈ \(Int(ceil(total))) " + tr("MB"), "≈ \(Int(ceil(d+2))) " + tr("MB"))
   }
@@ -634,17 +796,8 @@ struct AddDialog: View {
 
   private var compression: some View {
     VStack(alignment: .leading, spacing: 9) {
-      row(tr("Archive format:"), $format, formats.map { ($0, $0) }).onChange(of: format) {
-        old, new in
-        if module != nil { disableModule() }
-        let ext = ["gzip": "gz", "bzip2": "bz2"]
-        if (path as NSString).pathExtension.lowercased() == (ext[old] ?? old) {
-          path = (path as NSString).deletingPathExtension + "." + (ext[new] ?? new)
-        }
-        method = methods[0]
-        if new != "zip" { encryption = "AES256" }
-        level = compressible ? 5 : 0
-      }
+      row(tr("Archive format:"), $format, Self.formats.map { ($0, $0) })
+        .onChange(of: format) { old, new in changeFormat(from: old, to: new) }
       row(
         tr("Compression level:"), $level,
         [
@@ -654,12 +807,19 @@ struct AddDialog: View {
           (9, "9 — " + tr("Ultra")),
         ]
       ).disabled(!compressible)
-      row(tr("Compression method:"), $method, methods.map { ($0, $0) })
-        .disabled(methods.count == 1 || (level == 0 && format != "tar"))
-        .onChange(of: method) { _, _ in
-          dictionary = 0
-          word = 0
-        }
+      row(
+        tr("Compression method:"),
+        Binding(
+          get: { method },
+          set: { choice in
+            if method != choice {
+              method = choice
+              dictionary = 0
+              word = 0
+            }
+          }), methods.map { ($0, $0) }
+      )
+      .disabled(methods.count == 1 || (level == 0 && format != "tar"))
       row(tr("Dictionary size:"), $dictionary, dictionaryChoices).disabled(
         dictionaryChoices.count < 2 || level == 0)
       row(tr("Word size:"), $word, wordChoices).disabled(wordChoices.count < 2 || level == 0)

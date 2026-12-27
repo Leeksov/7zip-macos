@@ -51,16 +51,26 @@ private struct TranslationInfo {
     }
   }
   static let english = TranslationInfo("en")
-  static let titles = Languages.options.map { code, local in
-    let en = TranslationInfo(code).lines[1] ?? local
-    let suffix =
-      code == "en"
-      ? "  ---" : (Locale.current.language.languageCode?.identifier == code ? "  ***" : "")
-    return (code, en + " : " + local + suffix)
-  }.sorted { lhs, rhs in
-    rhs.0 != "en"
-      && (lhs.0 == "en" || lhs.1.localizedCaseInsensitiveCompare(rhs.1) == .orderedAscending)
+  struct Title: Identifiable {
+    let id: String
+    let name: String
   }
+  static let titles: [Title] = {
+    var values: [Title] = []
+    let system = Locale.current.language.languageCode?.identifier
+    for (code, local) in Languages.options {
+      let englishName: String = TranslationInfo(code).lines[1] ?? local
+      var label = englishName + " : " + local
+      if code == "en" { label += "  ---" } else if code == system { label += "  ***" }
+      values.append(Title(id: code, name: label))
+    }
+    values.sort { lhs, rhs in
+      if rhs.id == "en" { return false }
+      if lhs.id == "en" { return true }
+      return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+    }
+    return values
+  }()
 
   static func describe(_ code: String) -> String {
     let lang = TranslationInfo(code)
@@ -180,7 +190,7 @@ struct SettingsDialog: View {
     VStack(alignment: .leading, spacing: 6) {
       Text(tr("Language:"))
       Picker(tr("Language"), selection: $draft.language) {
-        ForEach(TranslationInfo.titles, id: \.0) { item in Text(item.1).tag(item.0) }
+        ForEach(TranslationInfo.titles) { item in Text(item.name).tag(item.id) }
       }.labelsHidden().frame(width: 290).buttonStyle(.automatic)
       ScrollView {
         Text(TranslationInfo.describe(draft.language)).textSelection(.enabled)

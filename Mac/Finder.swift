@@ -229,7 +229,7 @@ extension Panel {
       return
     }
     // A temporary attachment must never become the only copy of the input.
-    if switches.contains("-sdel") && parent(path) == parent(mailTarget) {
+    if switches.contains("-sdel") {
       show(
         tr("Delete files after compression") + " — "
           + tr("The operation is not supported for this folder."))

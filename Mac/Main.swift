@@ -143,7 +143,7 @@ struct Bar: View {
           Text(tr("Details")).tag(4)
         }.pickerStyle(.inline)
         Divider()
-        SortCommands()
+        SortCommands(archive: p.inside)
         Divider()
         Toggle(
           tr("Flat View"),
@@ -268,7 +268,7 @@ struct Pane: View {
         } else {
           IconListing(
             rows: p.rows, selection: $p.selection, mode: p.viewMode, open: { p.open($0) }, up: p.up,
-            remove: p.remove, activate: activate)
+            remove: p.remove, activate: activate, archive: p.inside)
         }
       }
       .id(preferencesVersion)
@@ -297,7 +297,10 @@ struct Pane: View {
           Divider()
           Text(
             p.selection.isEmpty
-              ? "" : p.selected.reduce(Int64(0)) { $0 + max(0, $1.size) }.formatted()
+              ? ""
+              : p.selected.reduce(Int64(0)) {
+                min(Int64.max - max(0, $1.size), $0) + max(0, $1.size)
+              }.formatted()
           ).frame(minWidth: 90, alignment: .leading)
           Divider()
           Text(p.selection.count == 1 ? p.selected.first?.modified ?? "" : "").frame(
@@ -311,9 +314,10 @@ struct Pane: View {
       .overlay {
         if p.busy {
           OperationProgress(
-            title: p.operation, status: p.status, started: p.started, cancel: p.engine.cancel
+            title: p.operation, status: p.status, started: p.started, cancel: p.engine.cancel,
+            pause: p.mayPause ? p.engine.togglePause : nil
           )
-          .id(p.started)
+          .id(p.started).onDisappear { p.engine.resumeIfPaused() }
         } else if p.loading {
           ProgressView().controlSize(.small).padding(10).background(
             .regularMaterial, in: RoundedRectangle(cornerRadius: 5))
@@ -337,6 +341,12 @@ struct Pane: View {
         case .settings: SettingsDialog()
         case .benchmark: Benchmark()
         case .editor: Editor(path: p.editorPath, editable: p.editMode, onSave: p.saveEdit)
+        case .properties: PropertiesDialog(panel: p)
+        case .copyTo, .moveTo:
+          TransferDialog(
+            sources: p.selected.map(\.id), initial: p.otherDirectory?() ?? p.directory,
+            move: sheet == .moveTo
+          ) { dest in p.transferFiles(to: dest, move: sheet == .moveTo) }
         case .report:
           VStack {
             Text("7-Zip").font(.headline)
