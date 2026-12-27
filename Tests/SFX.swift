@@ -78,7 +78,7 @@ struct SFXTests {
         if encrypted { flags.append(mode == "headers" ? "-mhe=on" : "-mhe=off") }
         _ = try run(flags + ["--", output.path, "./" + folder], key)
 
-        // Never launch the Windows binary, even for validation.
+        // macOS tests treat the Windows launcher as data. The separate Windows job runs it.
         let archive = try Data(contentsOf: output)
         try check(archive.starts(with: stub), "\(base): stub changed")
         try check(
@@ -120,6 +120,10 @@ struct SFXTests {
         let bytes = try Data(contentsOf: destination.appendingPathComponent(member))
         let empty = try Data(contentsOf: destination.appendingPathComponent(sibling))
         try check(bytes == payload && empty.isEmpty, "\(base): bad extracted bytes")
+        if let folder = ProcessInfo.processInfo.environment["SEVENZIP_SFX_FIXTURES"] {
+          let path = URL(fileURLWithPath: folder).appendingPathComponent(codec + "-" + mode + ".exe")
+          try archive.write(to: path, options: .withoutOverwriting)
+        }
         if mode == "plain" {
           var corrupt = archive
           corrupt[stub.count + 32] ^= 0x80  // first packed byte, after the 7z signature header

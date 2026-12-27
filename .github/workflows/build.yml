@@ -50,8 +50,18 @@ jobs:
         env:
           SEVENZIP_REQUIRE_BUNDLED: '1'
         run: |
+          export SEVENZIP_SFX_FIXTURES="$RUNNER_TEMP/sfx-fixtures"
+          mkdir -p "$SEVENZIP_SFX_FIXTURES"
           ./Tests/SFX.sh
           ./Tests/SplitSFX.sh
+      - name: Pass inert test archives to Windows
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sfx-fixtures
+          path: ${{ runner.temp }}/sfx-fixtures
+          retention-days: 1
+          if-no-files-found: error
       - name: Verify exact benchmark dictionaries, callbacks and ratings
         run: |
           ./Tests/BenchCore.sh
@@ -79,3 +89,21 @@ jobs:
             7-Zip-macOS.zip.sha256
           retention-days: 7
           if-no-files-found: error
+
+  windows-sfx:
+    if: github.event_name != 'pull_request'
+    needs: build
+    permissions:
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: sfx-fixtures
+          path: sfx-fixtures
+      - name: Run the verified 7-Zip launcher and compare extracted files
+        run: python Tests/WindowsSFX.py sfx-fixtures

@@ -42,6 +42,13 @@ import Foundation
           fatalError("Bad password accepted")
         } catch EngineError.wrongPassword {}
       }
+      if let folder = ProcessInfo.processInfo.environment["SEVENZIP_SFX_FIXTURES"] {
+        let base = "parts-" + (password.isEmpty ? "plain" : "headers")
+        for source in files {
+          let leaf = base + String(source.lastPathComponent.dropFirst(stem.count))
+          try fm.copyItem(at: source, to: URL(fileURLWithPath: folder).appendingPathComponent(leaf))
+        }
+      }
       try fm.removeItem(at: files[2])
       do {
         _ = try engine.run(["t", "--", files[1].path], cwd: cwd, password: password)
