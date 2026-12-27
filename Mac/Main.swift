@@ -327,6 +327,7 @@ struct Pane: View {
       .sheet(
         item: $p.sheet,
         onDismiss: {
+          if p.address.isEmpty && !p.busy { p.navigate(NSHomeDirectory()) }
           preferencesVersion += 1
           p.samePaneTransfer = false
         }
@@ -378,6 +379,7 @@ struct Root: View {
   @AppStorage("dual") var dual = false
   @AppStorage("theme") var theme = 0
   @State var monitor: Any?
+  @State private var didLaunch = false
   @Environment(\.colorScheme) var mode
   var p: Panel { second && dual ? right : left }
   var body: some View {
@@ -398,7 +400,15 @@ struct Root: View {
       )
       .preferredColorScheme(theme == 0 ? nil : theme == 1 ? .light : .dark)
       .onAppear {
-        left.restore("left")
+        if !didLaunch {
+          didLaunch = true
+          let cwd = URL(fileURLWithPath: fm.currentDirectoryPath, isDirectory: true)
+          if let launch = ManagerLaunch.parse(Array(CommandLine.arguments.dropFirst()), cwd: cwd) {
+            launch.start(in: left)
+          } else {
+            left.restore("left")
+          }
+        }
         if dual { right.restore("right") }
         left.partner = right
         right.partner = left

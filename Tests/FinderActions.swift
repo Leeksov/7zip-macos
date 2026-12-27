@@ -271,6 +271,23 @@ private final class Actions {
         store.object(forKey: "left.history") == nil && store.object(forKey: "left.folder") == nil,
         "History not cleared")
     }
+    test("File manager launch arguments, explicit formats, paths and dialogs") { p in
+      try fixture("test archive.zip", "nested/name", other)
+      let cwd = URL(fileURLWithPath: root.path, isDirectory: true)
+      let archive = path("test archive.zip")
+      let command = ManagerLaunch.parse(["test archive.zip", "-tzip"], cwd: cwd)
+      try check(command == .browse(archive, "zip"), "Invalid typed launch")
+      command?.start(in: p)
+      try wait(p)
+      try check(p.archive == archive && p.archiveType == "zip", "Archive launch failed")
+      try check(ManagerLaunch.parse(["-psn_0_1"], cwd: cwd) == nil, "Unexpected Finder switch")
+      try check(
+        ManagerLaunch.parse(["a", "-sdel", "source"], cwd: cwd) == nil, "Unexpected switch")
+      try check(ManagerLaunch.parse(["b"], cwd: cwd) == .benchmark, "Benchmark command missing")
+      ManagerLaunch.parse(["x", archive], cwd: cwd)?.start(in: p)
+      try wait(p, .extract)
+      try check(p.selected.count == 1, "Unexpected extraction selection")
+    }
     test("open archive") { p in
       try fixture("test.zip", "nested/" + filename, content)
       try invoke(p, "open", ["test.zip"])

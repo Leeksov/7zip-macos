@@ -460,3 +460,63 @@ struct ArchiveMenu: View {
     }
   }
 }
+
+/// 7zFM accepts a path followed by an optional -tFORMAT. Also expose a small
+/// read-only launch vocabulary for scripts that need the graphical application.
+/// Add and Extract always present a dialog. No shell or unrestricted switches.
+enum ManagerLaunch: Equatable {
+  case browse(String, String?)
+  case operation(String, [String])
+  case benchmark
+
+  static func parse(_ arguments: [String], cwd: URL) -> ManagerLaunch? {
+    guard !arguments.isEmpty else { return nil }
+    var words = arguments
+    let literal = words.first == "--"
+    if literal { words.removeFirst() }
+    guard let first = words.first, literal || !first.hasPrefix("-") else { return nil }
+    if !literal && words == ["b"] { return .benchmark }
+    var command: String?
+    if !literal, words.count > 1, ["a", "x", "t", "l", "h"].contains(first) {
+      command = words.removeFirst()
+    }
+    var format: String?
+    if !literal, command == nil || command == "l", words.count == 2, let last = words.last,
+      last.hasPrefix("-t")
+    {
+      let token = String(last.dropFirst(2))
+      guard !token.isEmpty, token.count <= 48,
+        token.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "*#:.".contains($0)) })
+      else { return nil }
+      format = token
+      words.removeLast()
+    }
+    guard
+      words.allSatisfy({ !$0.isEmpty && !$0.utf8.contains(0) && (literal || !$0.hasPrefix("-")) })
+    else { return nil }
+    let paths = words.map {
+      URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, relativeTo: cwd)
+        .standardizedFileURL.path
+    }
+    if let command, command != "l" {
+      guard let action = ["a": "add", "x": "extract", "t": "test", "h": "hash"][command] else {
+        return nil
+      }
+      return .operation(action, paths)
+    }
+    return paths.count == 1 ? .browse(paths[0], format) : nil
+  }
+  func start(in panel: Panel) {
+    switch self {
+    case .browse(let path, let type):
+      if let type { panel.load(path, type: type) } else { panel.navigate(path) }
+    case .operation(let action, let paths):
+      guard paths.allSatisfy({ fm.fileExists(atPath: $0) }) else {
+        panel.show(tr("Path not found"))
+        return
+      }
+      panel.handle(FinderRequest(action: action, paths: paths))
+    case .benchmark: panel.sheet = .benchmark
+    }
+  }
+}

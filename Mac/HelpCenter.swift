@@ -110,6 +110,16 @@ private struct HelpTopic: Identifiable {
       Control + 1, 2, 3 or 4     Large icons, small icons, list or details
       Control + F3 through F7     Sort by name, type, date, size or unsorted
       Command + R     Refresh
+      Command + L     Edit the location, then press Tab to complete a path
+      Option + F1 or F2     Focus the left or right location
+      Option + Up     Mirror the current location
+      Option + Left or Right     Open the selected folder in the other panel
+      Shift + F4     Create a file
+      Shift + F5 or F6     Copy or move within the current panel
+      Control + C     Copy names
+      Command + C, X or V     Copy, cut or paste files
+      Control + Z     Edit the local descript.ion comment
+      Shift + Forward Delete     Request permanent deletion
 
       On a Mac keyboard, hold Fn or the Globe key to send a function key. Some shortcuts may be reserved by macOS.
       """, keywords: ["Keyboard", "Hotkeys", "Two panels", "Sorting", "Rename"]),
@@ -176,6 +186,8 @@ private struct HelpTopic: Identifiable {
     .init(
       "benchmark", "Benchmark", fileManager,
       """
+      Choose Tools → Last operation to view, copy or save the latest operation log. The log stays in memory and is limited to the last 65,536 characters.
+
       Open Tools → Benchmark to measure compression and decompression. Choose the dictionary size, number of threads and passes. Reduce these values if the test uses too much memory or slows other applications.
 
       For a fair comparison, use the same settings on each run. Current shows the active result. Average summarizes completed work. Performance on real files varies with their contents.
