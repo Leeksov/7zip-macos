@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement or describe a difference from Windows.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and where the current workflow gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should it work?
+      description: A menu path, shortcut or small example can help.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Windows reference, if applicable
+      description: If this exists in 7-Zip for Windows, include its version and steps. Remove personal data from screenshots.

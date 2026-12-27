@@ -1,4 +1,14 @@
+<p align="center"><a href="../README.md">Home</a> &nbsp;·&nbsp; <a href="guide.md">Guide</a> &nbsp;·&nbsp; <a href="gallery.md">Gallery</a> &nbsp;·&nbsp; <a href="build.md">Build</a> &nbsp;·&nbsp; <a href="parity.md">Windows comparison</a> &nbsp;·&nbsp; <strong>Tests</strong></p>
+
 # Verification and platform notes
+
+[Test suites](#reproduce-the-checks) · [Passwords](#password-and-replacement-tests) · [Recovery](#conflicts-transfer-and-recovery) · [Benchmark](#benchmark-implementation) · [Limitations](#platform-differences)
+
+The binary in the DMG and ZIP matches the [Preview 4 application](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.4). The packaging release adds a read-only disk image and updates the project documentation. [See the packaging checks](#disk-image).
+
+## Disk image
+
+The [packaging script](../packaging/package.sh) checks the source signature, verifies the image, mounts it read-only and validates the app signature and Applications shortcut. It compares the app executable, bundled engine, Finder extension and Windows SFX module with their originals. See [the build guide](build.md#package-a-disk-image) to repeat the process.
 
 ## Reproduce the checks
 
@@ -32,7 +42,7 @@ Set `SEVENZIP_REQUIRE_BUNDLED=1` for the two SFX suites to require the module in
 
 A separate local integration check registered the app, verified that Finder connected to the extension, opened a ZIP through the URL handler and called **Extract Here** through macOS Services. The extracted bytes matched the original. The service operates on the supplied file paths without enumerating their containing folders. macOS can still request access to a protected source or destination. The placement and visibility of the contextual submenu in a live right-click session were not visually verified.
 
-The scroll benchmark measures changes to the clip view position. A Preview 2 measurement over 2.60 seconds on ProMotion gave an 8.35 ms median and a 10.02 ms 95th percentile between updates. Actual frame presentation depends on the compositor, display, power settings and workload. Native trackpad momentum remains under AppKit control. The wheel display link stops at rest and respects Reduce Motion.
+The scroll benchmark measures changes to the clip view position. A Preview 4 measurement with 10,000 rows on a 120 Hz ProMotion display recorded 119.6 updates per second over 2.57 seconds. The median interval was 8.35 ms and the 95th percentile was 10.53 ms. Actual frame presentation depends on the compositor, display, power settings and workload. Native trackpad momentum remains under AppKit control. The wheel display link stops at rest and respects Reduce Motion.
 
 ### Password and replacement tests
 
@@ -62,6 +72,4 @@ The bundled helper has an opt-in macOS reporting mode. It calls upstream `Bench`
 
 ## Development
 
-The port includes upstream 7-Zip 26.06 sources under `Asm`, `C`, `CPP` and `DOC`. The app uses a bundled helper and a C++ bridge that launches it without a shell. The SwiftUI views live in `Mac`. `FinderExtension` is a separate sandboxed target. To regenerate the 93 catalogs after changing language sources, run `python3 Mac/Languages/Source/generate.py`. The checked-in catalogs let users build without Python.
-
-[Project home](../README.md) · [Screenshots](gallery.md) · [Windows comparison](parity.md)
+[Build and package](build.md) · [Source map](build.md#source-map) · [Contribution guide](../CONTRIBUTING.md)

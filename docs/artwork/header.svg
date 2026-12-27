@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="7-Zip for macOS, archive manager for Apple silicon and Intel">
+  <defs>
+    <linearGradient id="sky" x1="0" x2="1" y1="0" y2="0.28">
+      <stop stop-color="#081830"/><stop offset=".54" stop-color="#102c58"/><stop offset="1" stop-color="#125895"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#24bfff" stop-opacity=".76"/><stop offset="1" stop-color="#207aff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="top" x1=".2" y1="0" x2=".6" y2="1"><stop stop-color="#b2f3ff"/><stop offset=".48" stop-color="#60d4ff"/><stop offset="1" stop-color="#318dff"/></linearGradient>
+    <linearGradient id="flap" x1="0" x2=".3" y1="0" y2="1"><stop stop-color="#4fbeff"/><stop offset="1" stop-color="#0755e1"/></linearGradient>
+    <linearGradient id="band" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#b2c5e0"/><stop offset=".2" stop-color="#fff"/><stop offset=".65" stop-color="#edf6ff"/><stop offset="1" stop-color="#7393c0"/></linearGradient>
+    <linearGradient id="pull" x1="0" x2="1" y1="0" y2=".3"><stop stop-color="#fff7a4"/><stop offset=".6" stop-color="#ffdc58"/><stop offset="1" stop-color="#ffab23"/></linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.25" fill="#bef2ff" opacity=".23"/></pattern>
+    <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".6" stop-color="white"/></linearGradient>
+    <mask id="gradient"><rect x="0" y="0" width="1200" height="320" fill="url(#fade)"/></mask>
+    <clipPath id="frame"><rect width="1200" height="320" rx="26"/></clipPath>
+    <filter id="shadow" x="-60%" y="-70%" width="220%" height="260%"><feGaussianBlur stdDeviation="13"/></filter>
+  </defs>
+  <g clip-path="url(#frame)">
+  <rect width="1200" height="320" fill="url(#sky)"/>
+  <ellipse cx="925" cy="225" rx="490" ry="325" fill="url(#glow)"/>
+  <rect x="560" width="640" height="320" fill="url(#dots)" mask="url(#gradient)"/>
+  <path d="M410 360L987 -40" stroke="#a5dfff" stroke-width="1" opacity=".14"/>
+  <path d="M454 360L1031 -40" stroke="#a5dfff" stroke-width="1" opacity=".14"/>
+  <path d="M498 360L1075 -40" stroke="#a5dfff" stroke-width="1" opacity=".14"/>
+  <path d="M542 360L1119 -40" stroke="#a5dfff" stroke-width="1" opacity=".14"/>
+  <path d="M586 360L1163 -40" stroke="#a5dfff" stroke-width="1" opacity=".14"/>
+  <path d="M630 360L1207 -40" stroke="#a5dfff" stroke-width="1" opacity=".14"/>
+  <path d="M674 360L1251 -40" stroke="#a5dfff" stroke-width="1" opacity=".14"/>
+<path d="M692 192h12m-6 -6v12" stroke="#c1f3ff" stroke-width="2" stroke-linecap="round" opacity=".8"/><path d="M751 78h18m-9 -9v18" stroke="#c1f3ff" stroke-width="2" stroke-linecap="round" opacity=".8"/><path d="M1102 237h16m-8 -8v16" stroke="#c1f3ff" stroke-width="2" stroke-linecap="round" opacity=".8"/><path d="M1131 101h10m-5 -5v10" stroke="#c1f3ff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+<g transform="translate(790 59) rotate(-8 140 100)">
+    <rect x="4" y="36" width="285" height="192" rx="22" fill="#000c33" opacity=".68" filter="url(#shadow)"/>
+    <path d="M0 25Q0 3 21 3H99Q112 3 120 12L135 29H257Q279 29 279 51V193Q279 213 259 213H23Q0 213 0 191Z" fill="#0b49bc" stroke="#52bbff" stroke-width="3"/>
+    <path d="M2 25Q2 4 22 4H99Q111 4 119 13L134 30H256Q277 30 277 51V79H2Z" fill="url(#flap)"/>
+    <rect x="24" y="24" width="229" height="145" rx="11" fill="#65a0e1" transform="rotate(4 138 96)"/>
+    <rect x="24" y="20" width="229" height="145" rx="11" fill="#c6e8ff" transform="rotate(4 138 96)"/>
+    <rect x="18" y="30" width="242" height="151" rx="11" fill="#f3fbff"/>
+    <path d="M19 54H113Q126 54 134 46L139 42Q145 37 155 37H266Q287 37 286 57L281 197Q280 221 258 221H24Q2 221 1 199L-2 76Q-3 54 19 54Z" fill="#0b56d8" stroke="#0647b2" stroke-width="3"/>
+    <path d="M19 52H113Q126 52 134 44L139 40Q145 35 155 35H266Q287 35 286 55L281 191Q280 215 258 215H24Q2 215 1 193L-2 74Q-3 52 19 52Z" fill="url(#top)" stroke="#abecff" stroke-width="2"/>
+    <path d="M1 174Q140 181 283 91L281 191Q280 215 258 215H24Q2 215 1 193Z" fill="#217afa" opacity=".24"/>
+    <g transform="translate(31 122)">
+      <rect x="3" y="3" width="113" height="64" rx="3" fill="#164996" opacity=".3"/>
+      <path d="M0 0H44V7H113V64H0Z" fill="white" stroke="#0a172d" stroke-width="2.5"/>
+      <path d="M0 0H45V64H0Z" fill="#0a172d"/>
+      <path d="M8 11H37V18L21 54H12L28 19H8Z" fill="white"/>
+      <path d="M51 18H69V24L58 47H69V54H50V48L61 25H51ZM73 18H80V54H73ZM85 18H98Q107 18 107 27V33Q107 42 98 42H92V54H85ZM92 25V35H98Q100 35 100 32V28Q100 25 98 25Z" fill="#0a172d" fill-rule="evenodd"/>
+    </g>
+    <path d="M187 35H231V215H187Z" fill="#094193" opacity=".45"/>
+    <path d="M191 35H227V215H191Z" fill="#10284b"/>
+    <path d="M194 35V215M224 35V215" stroke="#346196" stroke-width="2"/>
+    <rect x="196" y="36" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="205" y="46" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="196" y="56" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="205" y="66" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="196" y="76" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="205" y="86" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="196" y="96" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="205" y="106" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="196" y="116" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="205" y="126" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="196" y="136" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="205" y="146" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="196" y="156" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="205" y="166" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="196" y="176" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="205" y="186" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="196" y="196" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="205" y="206" width="17" height="8" rx="2" fill="url(#band)"/>
+    <rect x="186" y="89" width="48" height="37" rx="10" fill="#0b224a" opacity=".48"/>
+    <rect x="186" y="84" width="46" height="36" rx="9" fill="url(#band)" stroke="white" stroke-width="2"/>
+    <rect x="201" y="93" width="16" height="22" rx="6" fill="#394e71"/>
+    <g transform="rotate(13 209 108)">
+      <path d="M196 105H222L231 169Q232 182 220 182H198Q186 182 187 169Z M200 149H218V169H200Z" fill="#975318" fill-rule="evenodd"/>
+      <path d="M196 102H222L231 165Q232 178 220 178H198Q186 178 187 165Z M200 145H218V165H200Z" fill="url(#pull)" stroke="#fff1a0" stroke-width="2" fill-rule="evenodd"/>
+    </g>
+    <rect x="204" y="94" width="10" height="22" rx="5" fill="url(#band)"/>
+  </g>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="64" y="81" font-size="18" font-weight="600" letter-spacing="3.6" fill="#85ddff">ARCHIVE MANAGER</text>
+    <text x="60" y="177" fill="white" font-weight="700" font-size="92" letter-spacing="-4">7-Zip<tspan font-size="73" font-weight="400" fill="#e1efff" letter-spacing="-3"> for macOS</tspan></text>
+    <text x="65" y="248" font-size="28" fill="#c8e3ff" letter-spacing=".1">Apple silicon + Intel<tspan dx="16" fill="#61caff">/</tspan><tspan dx="16">macOS 14+</tspan></text>
+  </g>
+  </g>
+</svg>

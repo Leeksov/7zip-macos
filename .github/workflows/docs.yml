@@ -1,0 +1,21 @@
+name: Documentation
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check links, anchors, screenshots and artwork
+        run: python3 Tests/docs.py
+      - name: Check packaging script syntax
+        run: bash -n packaging/package.sh

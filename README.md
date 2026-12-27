@@ -1,61 +1,66 @@
-<div align="center">
+<h1 align="center">
+  <img src="docs/artwork/header.svg" width="100%" alt="7-Zip for macOS — Archive manager for Apple silicon and Intel, macOS 14 or later">
+</h1>
 
-# 7-Zip for macOS
+<p align="center">
+  <a href="https://github.com/Leeksov/7zip-macos/releases/latest/download/7-Zip-macOS.dmg"><img src="docs/artwork/download.svg" width="176" alt="Download DMG"></a>
+  &nbsp;
+  <a href="https://github.com/Leeksov/7zip-macos/releases/latest/download/7-Zip-macOS.zip"><img src="docs/artwork/zip.svg" width="152" alt="Download ZIP"></a>
+</p>
 
-**The familiar two-panel file manager, built with SwiftUI and the 7-Zip C++ engine.**
+<p align="center">
+  <a href="https://github.com/Leeksov/7zip-macos/releases/latest">Release notes &amp; checksums</a> ·
+  <a href="docs/guide.md">Quick start</a> ·
+  <a href="docs/gallery.md">Screenshots</a> ·
+  <a href="docs/build.md">Build from source</a> ·
+  <a href="docs/parity.md">Windows comparison</a>
+</p>
 
-[![macOS build](https://github.com/Leeksov/7zip-macos/actions/workflows/build.yml/badge.svg)](https://github.com/Leeksov/7zip-macos/actions/workflows/build.yml)
-![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-31363d)
-![Architecture](https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-Universal-007aff)
-![Engine](https://img.shields.io/badge/7--Zip-26.06-168347)
-
-[**Download the preview**](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.4) · [Build from source](#build-from-source) · [Screenshots](docs/gallery.md) · [Windows comparison](docs/parity.md) · [Tests and limitations](docs/verification.md)
+**7-Zip for macOS** is an independent port of the classic [7-Zip File Manager](https://www.7-zip.org/). Browse nested archives, edit a file in place or unpack a selection directly from Finder. The app includes the 7-Zip 26.06 engine and works offline.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
-  <img alt="7-Zip browsing Swift and C++ source files inside a ZIP archive" src="docs/images/light.png" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
+  <img src="docs/images/overview-light.png" width="100%" alt="7-Zip browsing a source archive with README.md selected. The toolbar provides Add, Extract, Test, Copy, Move, Delete and Info.">
 </picture>
-
-</div>
-
-This is an independent port of the [7-Zip](https://www.7-zip.org/) file manager. The app bundles its own universal `7zz` executable. No Homebrew installation or background server is required.
-
-## New in Preview 4
-
-**Create a Windows self-extracting archive.** Select your files, click **Add**, choose **7z** and check **Create SFX archive**. The app supplies the original 7-Zip 26.06 module automatically and changes the destination to `.exe`. For a multipart archive, keep the launcher and every `.7z.001`, `.7z.002` and subsequent part together. On macOS, open the first volume.
-
-**Run the original LZMA benchmark.** Choose **Tools → Benchmark**. The app calls the same C++ benchmark entry point as the Windows dialog, with 29 dictionary choices from 256 KiB through 4 GiB. See live compression and decompression results, CPU usage, estimated memory, frequency measurements and total GIPS. The example below uses two real passes with a 384 KiB dictionary.
-
-<p align="center"><img width="690" src="docs/images/benchmark.png" alt="7-Zip LZMA benchmark with a 384 KiB dictionary, two CPU threads and two completed passes"></p>
-
-Folder drops work in every file view. Copy files from one open archive into a folder in another. Merge existing local folders, review file conflicts and recover unsaved edits before quitting.
-
-[Windows feature comparison](docs/parity.md) · [Release notes](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.4)
-
-## Work with archives
-
-- **Browse and edit in place.** Open a ZIP, enter a subfolder, select a file and choose **File → Replace file**. The app tests the updated copy before replacing the original. F3 opens the viewer and F4 opens the editor.
-- **Create and extract.** Write 7z, ZIP, TAR, WIM, XZ, GZip and BZip2. Choose a method, dictionary, thread count, volume size and encryption where supported. Read other formats supported by the bundled engine, including RAR.
-- **Use Finder.** Open archives, extract here or to a folder, create 7z or ZIP files, prepare an email draft, and compute or verify checksums. Customize the menu under **Tools → Options → 7-Zip**.
-- **Make it yours.** Choose light, dark or system appearance. Switch between 93 language catalogs, four file views and one or two panels. Press F1 for searchable offline help.
-
-![The source archive on the left and a local assets folder on the right](docs/images/dual.png)
-
-<table>
-<tr><td width="55%"><img alt="Compression options, volumes and encryption" src="docs/images/add.png"></td><td><img alt="Extraction destination, passwords and overwrite options" src="docs/images/extract.png"></td></tr>
-</table>
 
 ## Install
 
-1. Download the [universal preview](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.4), unpack it and move **7-Zip.app** to Applications.
-2. Launch the app. To enable contextual commands, use **Tools → Options → 7-Zip → Finder…** and enable the extension in macOS.
-3. Right-click a file in Finder. The **7-Zip** submenu depends on your selection and the options you enabled. Five commands are also registered as macOS Services.
+1. Open the **[DMG](https://github.com/Leeksov/7zip-macos/releases/latest/download/7-Zip-macOS.dmg)** and drag **7-Zip** to **Applications**. If you prefer the [ZIP](https://github.com/Leeksov/7zip-macos/releases/latest/download/7-Zip-macOS.zip), unpack it and move the app there.
+2. Launch **7-Zip** from Applications. No Homebrew installation is required.
+3. For the Finder menu, open **Tools → Options → 7-Zip → Finder…** and enable the extension in macOS. You can choose which commands to show.
 
-The preview is signed ad hoc and has not been notarized by Apple. macOS may block a downloaded copy. You can build locally from the same source. The app does not automatically change default file associations.
+> [!IMPORTANT]
+> The app is signed ad hoc and has not been notarized by Apple. macOS may block a downloaded copy. You can [verify the download](docs/guide.md#verify-a-download) or [build it locally](docs/build.md).
 
-## Build from source
+## What you can do
 
-On a Mac with a recent Xcode toolchain and macOS SDK, run the following commands.
+| Task | Where to start |
+| --- | --- |
+| **Create an archive** | Click **Add**. Choose 7z, ZIP, TAR, WIM, XZ, GZip or BZip2. Set compression, volume size and encryption where supported. |
+| **Unpack a selection** | Open an archive, select the entries and click **Extract**. RAR is supported for reading. |
+| **Update a file** | Use **F3** to view, **F4** to edit or **File → Replace file** to substitute another file. The app tests the updated archive before replacing the original. |
+| **Share with Windows users** | Choose **7z → Create SFX archive**. The Windows self-extractor is included. [See the SFX guide](docs/guide.md#make-a-windows-self-extractor). |
+| **Check an archive** | Use **Test** to check integrity or **File → Calculate checksum** for hashes. Run **Tools → Benchmark** to measure LZMA performance. |
+
+### Two panels, one window
+
+Press **F9** to put a folder and an archive side by side. Select a file and press **F5** to copy it to the other panel. **Option + Up** opens the same location on both sides.
+
+[![Archive and local folder in two panels](docs/images/dual.png)](docs/gallery.md#browse)
+
+| Create and encrypt | Extract and resolve conflicts |
+| :---: | :---: |
+| [![Compression options](docs/images/add.png)](docs/guide.md#create-an-encrypted-archive) | [![Extraction options](docs/images/extract.png)](docs/guide.md#extract-files) |
+
+Choose from **93 language catalogs**, four views and light, dark or system appearance. Press **F1** for offline help.
+
+**[Explore the gallery →](docs/gallery.md)** &nbsp; · &nbsp; [Keyboard shortcuts](docs/guide.md#keyboard-shortcuts) &nbsp; · &nbsp; [Platform differences](docs/verification.md#platform-differences)
+
+## Development
+
+[![Build and test](https://github.com/Leeksov/7zip-macos/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Leeksov/7zip-macos/actions/workflows/build.yml)
+
+The interface uses **SwiftUI and AppKit**. A C++ bridge runs the bundled `7zz` helper. The Finder extension is a separate sandboxed target.
 
 ```sh
 git clone https://github.com/Leeksov/7zip-macos.git
@@ -64,39 +69,10 @@ cd 7zip-macos
 open ../7-Zip.app
 ```
 
-The build produces a universal app for macOS 14 or later. To choose another destination, set `APP_PATH` to an absolute path ending in `.app`. The app and its extension must stay together.
+[Source map and packaging](docs/build.md) · [Test suites](docs/verification.md) · [Contributing](CONTRIBUTING.md) · [Report a problem](https://github.com/Leeksov/7zip-macos/issues/new/choose)
 
-## Launch from a terminal
+## Credits and licensing
 
-Pass a folder or archive to the graphical app. An optional `-t` switch selects a format. The commands `a` and `x` bring up dialogs. Use `t` to test, `h` to calculate hashes or `b` to benchmark. For unattended work use the separate `7zz` executable.
+The original 7-Zip engine, artwork and language resources are by Igor Pavlov and the 7-Zip contributors. This project is based on [7-Zip 26.06](https://github.com/ip7z/7zip/tree/d3296e39e1f1f92c7b41c0c3848e65640428d42d).
 
-```sh
-app="/Applications/7-Zip.app/Contents/MacOS"
-"$app/SevenZip" "$HOME/Downloads/example.zip" -tzip
-"$app/SevenZip" x "$HOME/Downloads/example.zip"
-"$app/7zz" t "$HOME/Downloads/example.zip"
-```
-
-## Keyboard shortcuts
-
-| Action | Keys |
-| --- | --- |
-| Open, go up | Return, Backspace |
-| Rename, view, edit | F2, F3, F4 |
-| Copy, move, create folder | F5, F6, F7 |
-| Toggle two panels | F9 |
-| Focus the address bar, complete a path | Command + L, Tab |
-| Focus the left or right address bar | Option + F1 or F2 |
-| Mirror location or open a subfolder in the other panel | Option + Up or Option + Left / Right |
-| Create file, copy here, move here | Shift + F4, F5 or F6 |
-| Copy names, edit a portable comment | Control + C, Control + Z |
-| Copy, cut, paste files | Command + C, X or V |
-| Change view | Control + 1 through 4 |
-| Sort by name, type, time, size, or reset | Control + F3 through F7 |
-| Assign or recall a favorite | Option + Shift + digit, Option + digit |
-
-Some keyboards require Fn for function keys. See [the gallery](docs/gallery.md) and [verification notes](docs/verification.md) for additional options and platform differences.
-
-## Source and credits
-
-The original 7-Zip engine, artwork and language resources are by Igor Pavlov and the 7-Zip contributors. The engine is based on [upstream revision d3296e3](https://github.com/ip7z/7zip/tree/d3296e39e1f1f92c7b41c0c3848e65640428d42d). The port lives in [Mac](Mac) and [FinderExtension](FinderExtension). The opt-in [benchmark bridge](CPP/7zip/UI/Console/BenchCon.cpp) leaves ordinary console runs unchanged. See [the Windows module notice](Mac/SFX/SFX-NOTICE.txt) for the origin and checksum of the bundled self-extractor. See the [license terms](DOC/License.txt), [LGPL](DOC/copying.txt), [unRAR restriction](DOC/unRarLicense.txt) and [translator credits](Mac/Languages/CREDITS.txt).
+[License terms](DOC/License.txt) · [GNU LGPL](DOC/copying.txt) · [unRAR restriction](DOC/unRarLicense.txt) · [SFX notice](Mac/SFX/SFX-NOTICE.txt) · [Translators](Mac/Languages/CREDITS.txt)

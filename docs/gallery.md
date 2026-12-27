@@ -1,44 +1,72 @@
-# Screenshots
+<p align="center"><a href="../README.md">Home</a> &nbsp;·&nbsp; <a href="guide.md">Guide</a> &nbsp;·&nbsp; <strong>Gallery</strong> &nbsp;·&nbsp; <a href="build.md">Build</a> &nbsp;·&nbsp; <a href="parity.md">Windows comparison</a> &nbsp;·&nbsp; <a href="verification.md">Tests</a></p>
 
-These views were rendered by the native macOS app components using sample paths and data. The screenshots use English and show both appearances.
+# Screenshot gallery
 
-## File manager
+[Browse](#browse) · [Archive dialogs](#archive-dialogs) · [Edit and inspect](#edit-and-inspect) · [Benchmark](#benchmark) · [Options](#options) · [Help](#offline-help)
 
-![Light appearance](images/light.png)
-![Dark appearance](images/dark.png)
-![Two panels](images/dual.png)
+The English views below were rendered with the app’s native macOS components using sample paths and data. Select an image to see it at full resolution.
+
+## Browse
+
+Press **F9** to work in two panels. Here the left side shows a source archive and the right side shows a local folder.
+
+[![Archive and local folder in two panels](images/dual.png)](images/dual.png)
+
+| Light appearance | Dark appearance |
+| --- | --- |
+| [![Source archive in light mode](images/light.png)](images/light.png) | [![Source archive in dark mode](images/dark.png)](images/dark.png) |
 
 ## Archive dialogs
 
-![Add to archive](images/add.png)
-![Extract](images/extract.png)
+| Create an archive | Extract files |
+| --- | --- |
+| [![Add to archive](images/add.png)](images/add.png) | [![Extract to a subfolder](images/extract.png)](images/extract.png) |
+| Select the method, level, volume size and encryption. | Choose which paths to keep and how to handle duplicate names. |
 
-## Self-extracting archives
+### Windows self-extraction
 
-![Add dialog with the built-in Windows module selected](images/sfx.png)
+The **Create SFX archive** option uses the bundled Windows launcher and changes the output extension to `.exe`. [How to distribute split volumes](guide.md#make-a-windows-self-extractor).
+
+<p align="center"><a href="images/sfx.png"><img alt="Create SFX archive enabled" width="726" src="images/sfx.png"></a></p>
+
+## Edit and inspect
+
+Open the viewer with **F3** or the editor with **F4**. The toolbar provides encoding, hex display, search and line navigation.
+
+[![Editing an English Markdown file in the built-in editor](images/editor.png)](images/editor.png)
+
+| Copy to a folder or filename | Inspect an archive entry |
+| --- | --- |
+| [![Copy files](images/transfer.png)](images/transfer.png) | [![Properties and compression details](images/properties.png)](images/properties.png) |
+
+### Last operation
+
+**Tools → Last operation** shows the file count, input and output sizes, compression ratio and an exportable log.
+
+<p align="center"><a href="images/log.png"><img alt="Completed compression log for Field Notes.7z" width="676" src="images/log.png"></a></p>
 
 ## Benchmark
 
-![Two completed passes, CPU frequency and performance ratings](images/benchmark.png)
+Two real LZMA passes with a 384 KiB dictionary and two worker threads. Results depend on the machine. [How the benchmark works](verification.md#benchmark-implementation).
 
-## File operations
-
-| Copy to a folder or filename | Archive entry properties |
-| --- | --- |
-| ![Copy](images/transfer.png) | ![Properties](images/properties.png) |
+<p align="center"><a href="images/benchmark.png"><img alt="Compression and decompression ratings" width="720" src="images/benchmark.png"></a></p>
 
 ## Options
 
+Choose **Tools → Options** to reach these six tabs.
+
 | System associations | Finder integration |
 | --- | --- |
-| ![System](images/settings-system.png) | ![7-Zip](images/settings-7zip.png) |
+| [![System](images/settings-system.png)](images/settings-system.png) | [![7-Zip](images/settings-7zip.png)](images/settings-7zip.png) |
 | **Working directory** | **External applications** |
-| ![Folders](images/settings-folders.png) | ![Editor](images/settings-editor.png) |
+| [![Folders](images/settings-folders.png)](images/settings-folders.png) | [![Editor](images/settings-editor.png)](images/settings-editor.png) |
 | **File manager** | **Language coverage** |
-| ![Settings](images/settings-settings.png) | ![Language](images/settings-language.png) |
+| [![Settings](images/settings-settings.png)](images/settings-settings.png) | [![Language](images/settings-language.png)](images/settings-language.png) |
 
 ## Offline help
 
-![File Manager help topic with contents tree](images/help.png)
+Press **F1** to open the contents tree, index and search.
 
-[Back to the project](../README.md)
+[![File Manager help topic with contents tree](images/help.png)](images/help.png)
+
+[Back to the top](#screenshot-gallery) · [Quick start](guide.md)
