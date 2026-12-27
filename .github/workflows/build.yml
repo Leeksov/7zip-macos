@@ -4,12 +4,18 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: GitHub-hosted macOS image
+        type: choice
+        options: [macos-15, macos-26, macos-15-intel]
+        default: macos-15
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -30,3 +36,15 @@ jobs:
             slices="$(xcrun lipo -archs "$executable")"
             [[ "$slices" == *arm64* && "$slices" == *x86_64* ]]
           done
+      - name: Package verified app
+        run: |
+          ditto -c -k --norsrc --keepParent ../7-Zip.app 7-Zip-macOS.zip
+          shasum -a 256 7-Zip-macOS.zip > 7-Zip-macOS.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal-macos
+          path: |
+            7-Zip-macOS.zip
+            7-Zip-macOS.zip.sha256
+          retention-days: 7
+          if-no-files-found: error
