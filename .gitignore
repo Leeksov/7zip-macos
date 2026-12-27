@@ -1,0 +1,11 @@
+.DS_Store
+*.app/
+*.appex/
+*.dSYM/
+*.xcuserstate
+xcuserdata/
+DerivedData/
+CPP/7zip/Bundles/Alone2/b/
+.build/
+*.o
+__pycache__/

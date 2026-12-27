@@ -1,0 +1,784 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+private enum ArchiveInput {
+  static func isDirectory(_ path: String) -> Bool {
+    var directory: ObjCBool = false
+    return FileManager.default.fileExists(atPath: path, isDirectory: &directory)
+      && directory.boolValue
+  }
+
+  static func validPassword(_ value: String) -> Bool {
+    value.utf8.count <= 2047 && !value.utf8.contains(0)
+      && value.rangeOfCharacter(from: .newlines) == nil
+  }
+
+  static func validVolume(_ value: String) -> Bool {
+    guard let last = value.last else { return true }
+    let scales: [Character: UInt64] = ["b": 1, "k": 1 << 10, "m": 1 << 20, "g": 1 << 30]
+    let digits = scales[last] == nil ? value[...] : value.dropLast()
+    guard digits.allSatisfy({ $0.isASCII && $0.isNumber }),
+      let count = UInt64(digits), count > 0
+    else { return false }
+    return count <= UInt64(Int64.max) / (scales[last] ?? 1)
+  }
+
+  // Check that the selected module is a Windows PE file. 7zz reads it as data.
+  static func isWindowsModule(_ url: URL) -> Bool {
+    guard url.lastPathComponent.lowercased() == "7z.sfx",
+      (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+      let handle = try? FileHandle(forReadingFrom: url)
+    else { return false }
+    defer { try? handle.close() }
+    guard let header = try? handle.read(upToCount: 64), header.count == 64,
+      header.starts(with: [0x4d, 0x5a])
+    else { return false }
+    let offset = header.suffix(4).reversed().reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+    guard offset >= 64, (try? handle.seek(toOffset: offset)) != nil else { return false }
+    return (try? handle.read(upToCount: 4)) == Data([0x50, 0x45, 0, 0])
+  }
+}
+
+private enum DialogColors {
+  static func face(_ mode: ColorScheme) -> Color { Color(white: mode == .dark ? 0.165 : 0.941) }
+  static func edge(_ mode: ColorScheme) -> Color { Color(white: mode == .dark ? 0.45 : 0.65) }
+  static func input(_ mode: ColorScheme) -> Color { Color(white: mode == .dark ? 0.10 : 1) }
+}
+
+struct DialogButton: ButtonStyle {
+  @Environment(\.colorScheme) var mode
+  @Environment(\.isEnabled) var enabled
+  var width: CGFloat = 80
+  var primary = false
+  @State private var hovered = false
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 4).frame(
+      minWidth: width, minHeight: 24
+    )
+    .background(Color(white: mode == .dark ? 0.23 : 0.89))
+    .backgroundStyle(.clear)
+    .overlay(
+      Rectangle().fill(Color.blue.opacity(configuration.isPressed ? 0.24 : hovered ? 0.11 : 0))
+    )
+    .overlay(
+      Rectangle().strokeBorder(
+        primary || hovered ? Color.blue : DialogColors.edge(mode), lineWidth: primary ? 2 : 1)
+    )
+    .contentShape(Rectangle()).onHover { hovered = $0 }.opacity(enabled ? 1 : 0.5)
+  }
+}
+
+private struct DialogInput: TextFieldStyle {
+  @Environment(\.colorScheme) var mode
+  @Environment(\.isEnabled) var enabled
+  func _body(configuration: TextField<Self._Label>) -> some View {
+    configuration.textFieldStyle(.plain).padding(.horizontal, 4)
+      .frame(height: 22).background(enabled ? DialogColors.input(mode) : DialogColors.face(mode))
+      .overlay(Rectangle().strokeBorder(DialogColors.edge(mode)))
+  }
+}
+
+private struct DialogGroup: GroupBoxStyle {
+  @Environment(\.colorScheme) var mode
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.content.padding(.horizontal, 6).padding(.vertical, 7)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .overlay(Rectangle().strokeBorder(DialogColors.edge(mode).opacity(0.55)))
+      .overlay(alignment: .topLeading) {
+        configuration.label.padding(.horizontal, 4).background(DialogColors.face(mode))
+          .offset(x: 8, y: -8)
+      }.padding(.top, 8)
+  }
+}
+
+private struct DialogCheck: ToggleStyle {
+  @Environment(\.colorScheme) var mode
+  @Environment(\.isEnabled) var enabled
+  func makeBody(configuration: Configuration) -> some View {
+    Button {
+      configuration.isOn.toggle()
+    } label: {
+      HStack(spacing: 5) {
+        Rectangle().fill(configuration.isOn ? Color.blue : DialogColors.input(mode))
+          .frame(width: 13, height: 13)
+          .overlay(
+            Rectangle().strokeBorder(configuration.isOn ? Color.blue : DialogColors.edge(mode))
+          )
+          .overlay {
+            if configuration.isOn {
+              Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(
+                .white)
+            }
+          }
+        configuration.label
+      }.contentShape(Rectangle())
+    }.buttonStyle(.plain).opacity(enabled ? 1 : 0.5)
+  }
+}
+
+struct SheetClose: NSViewRepresentable {
+  let action: () -> Void
+  class Handler: NSObject {
+    var action: () -> Void
+    init(_ action: @escaping () -> Void) { self.action = action }
+    @objc func close() { action() }
+  }
+  func makeCoordinator() -> Handler { Handler(action) }
+  func makeNSView(context: Context) -> NSButton {
+    let button = NSWindow.standardWindowButton(.closeButton, for: [.titled, .closable])!
+    button.target = context.coordinator
+    button.action = #selector(Handler.close)
+    button.setAccessibilityLabel(tr("Close"))
+    return button
+  }
+  func updateNSView(_ view: NSButton, context: Context) { context.coordinator.action = action }
+}
+
+struct DialogWindow: ViewModifier {
+  @Environment(\.colorScheme) var mode
+  @Environment(\.dismiss) var dismiss
+  var title: String
+  func body(content: Content) -> some View {
+    VStack(spacing: 0) {
+      ZStack(alignment: .leading) {
+        Text(title).fontWeight(.semibold).frame(maxWidth: .infinity)
+        SheetClose(action: { dismiss() }).frame(width: 14, height: 14).padding(.leading, 12)
+      }.frame(height: 32).background(Color(white: mode == .dark ? 0.12 : 1))
+      content.padding(13)
+    }.background(DialogColors.face(mode)).font(.system(size: 12))
+      .toggleStyle(DialogCheck()).groupBoxStyle(DialogGroup())
+      .textFieldStyle(DialogInput()).buttonStyle(DialogButton())
+  }
+}
+
+private struct DialogMenu<T: Hashable>: View {
+  @Environment(\.colorScheme) var mode
+  @Environment(\.isEnabled) var enabled
+  var title: String
+  @Binding var value: T
+  let items: [(T, String)]
+  var body: some View {
+    Menu {
+      Picker(title, selection: $value) {
+        ForEach(items, id: \.0) { item in Text(item.1).tag(item.0) }
+      }.labelsHidden().pickerStyle(.inline)
+    } label: {
+      HStack {
+        Text(items.first { $0.0 == value }?.1 ?? "").lineLimit(1).minimumScaleFactor(0.75)
+        Spacer(minLength: 3)
+        Image(systemName: "chevron.down").font(.system(size: 10))
+      }.foregroundStyle(Color.primary).padding(.horizontal, 6).frame(height: 22)
+        .background(Color(white: mode == .dark ? 0.215 : 0.913))
+        .overlay(Rectangle().strokeBorder(DialogColors.edge(mode)))
+    }.menuStyle(.borderlessButton).menuIndicator(.hidden).opacity(0.02)
+      .frame(maxWidth: .infinity).frame(height: 22)
+      .overlay {
+        HStack {
+          Text(items.first { $0.0 == value }?.1 ?? "").lineLimit(1).minimumScaleFactor(0.75)
+          Spacer(minLength: 2)
+          Image(systemName: "chevron.down").font(.system(size: 10))
+        }.padding(.horizontal, 6).frame(height: 22)
+          .background(Color(white: mode == .dark ? 0.215 : 0.913))
+          .overlay(Rectangle().strokeBorder(DialogColors.edge(mode)))
+          .allowsHitTesting(false)
+      }
+      .accessibilityLabel(title).opacity(enabled ? 1 : 0.55)
+  }
+}
+
+private struct PathEntry: View {
+  @Binding var path: String
+  var folder: Bool
+  var body: some View {
+    HStack {
+      TextField("", text: $path)
+        .accessibilityLabel(folder ? tr("Extract to") : tr("Archive"))
+      Button("…") {
+        let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        if folder {
+          let panel = NSOpenPanel()
+          panel.canChooseDirectories = true
+          panel.canChooseFiles = false
+          panel.canCreateDirectories = true
+          panel.directoryURL = url
+          if panel.runModal() == .OK, let chosen = panel.url { path = chosen.path }
+        } else {
+          let panel = NSSavePanel()
+          panel.directoryURL = url.deletingLastPathComponent()
+          panel.nameFieldStringValue = url.lastPathComponent
+          panel.prompt = tr("Choose")
+          if panel.runModal() == .OK, let chosen = panel.url { path = chosen.path }
+        }
+      }.buttonStyle(DialogButton(width: 34)).help(tr("Browse"))
+    }
+  }
+}
+
+private struct PasswordEntry: View {
+  @Binding var password: String
+  var visible: Bool
+  var body: some View {
+    Group {
+      if visible { TextField("", text: $password) } else { SecureField("", text: $password) }
+    }.accessibilityLabel(tr("Password"))
+  }
+}
+
+struct DialogButtons: View {
+  @Environment(\.dismiss) private var dismiss
+  var help: String
+  var run: () -> Void
+  @State private var showHelp = false
+  var body: some View {
+    HStack {
+      Spacer()
+      Button(tr("OK"), action: run).buttonStyle(DialogButton(primary: true)).keyboardShortcut(
+        .defaultAction)
+      Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+      Button(tr("Help")) { showHelp = true }
+        .popover(isPresented: $showHelp) {
+          Text(help).frame(width: 350, alignment: .leading).fixedSize(
+            horizontal: false, vertical: true
+          ).padding()
+        }
+    }.buttonStyle(DialogButton())
+  }
+}
+
+struct ExtractDialog: View {
+  @State private var path: String
+  let onRun: (String, [String], String) -> Void
+  @State private var password = ""
+  @State private var visible = false
+  @State private var command = "x"
+  @State private var overwrite = "-aou"
+  @State private var eliminate = false
+  @State private var subfolder = false
+  @State private var folder = ""
+  @State private var invalid = false
+  @State private var invalidPassword = false
+
+  init(path: String, splitPath: Bool = false, onRun: @escaping (String, [String], String) -> Void) {
+    let url = URL(fileURLWithPath: path)
+    let split = splitPath && path != "/" && !url.lastPathComponent.isEmpty
+    _path = State(initialValue: split ? url.deletingLastPathComponent().path : path)
+    _folder = State(initialValue: split ? url.lastPathComponent : "")
+    _subfolder = State(initialValue: split)
+    self.onRun = onRun
+  }
+
+  private func run() {
+    var destination = (path as NSString).expandingTildeInPath
+    guard ArchiveInput.validPassword(password) else {
+      invalidPassword = true
+      return
+    }
+    guard destination.hasPrefix("/"), !destination.utf8.contains(0),
+      !subfolder
+        || (!folder.contains("/") && !folder.utf8.contains(0) && !["", ".", ".."].contains(folder))
+    else {
+      invalid = true
+      return
+    }
+    if subfolder { destination = (destination as NSString).appendingPathComponent(folder) }
+    if FileManager.default.fileExists(atPath: destination) && !ArchiveInput.isDirectory(destination)
+    {
+      invalid = true
+      return
+    }
+    var switches = [command, overwrite]
+    if command == "x" && eliminate { switches.append("-spe") }
+    onRun(destination, switches, password)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(tr("Extract to:"))
+      PathEntry(path: $path, folder: true)
+      HStack(alignment: .top, spacing: 24) {
+        VStack(alignment: .leading, spacing: 8) {
+          HStack {
+            Toggle("", isOn: $subfolder).accessibilityLabel(tr("Subfolder"))
+            TextField(tr("Subfolder"), text: $folder).disabled(!subfolder)
+          }
+          Text(tr("Path mode:"))
+          DialogMenu(
+            title: tr("Path mode"), value: $command,
+            items: [("x", tr("Full pathnames")), ("e", tr("No pathnames"))])
+          Toggle(tr("Eliminate duplication of root folder"), isOn: $eliminate).disabled(
+            command != "x")
+          Text(tr("Overwrite mode:"))
+          DialogMenu(
+            title: tr("Overwrite mode"), value: $overwrite,
+            items: [
+              ("-aoa", tr("Overwrite without prompt")), ("-aos", tr("Skip existing files")),
+              ("-aou", tr("Auto rename")),
+              ("-aot", tr("Auto rename existing files")),
+            ])
+        }.frame(width: 290)
+        GroupBox(tr("Password")) {
+          VStack(alignment: .leading, spacing: 10) {
+            PasswordEntry(password: $password, visible: visible)
+            Toggle(tr("Show password"), isOn: $visible)
+          }.padding(6)
+        }
+      }
+      Divider()
+      DialogButtons(
+        help: tr(
+          "No pathnames puts all files in one folder. If names match, the new file is renamed by default. Overwrite without prompt replaces existing files."
+        ), run: run)
+    }.frame(width: 589).modifier(DialogWindow(title: tr("Extract")))
+      .alert(tr("Password is too long or contains a line break."), isPresented: $invalidPassword) {
+        Button(tr("OK")) {}
+      }
+      .alert(tr("Enter an absolute folder path and a valid subfolder name."), isPresented: $invalid)
+    {
+      Button(tr("OK")) {}
+    }
+  }
+}
+
+struct AddDialog: View {
+  @State private var path: String
+  let onRun: (String, [String], String) -> Void
+  @State private var format = "7z"
+  @State private var level = 5
+  @State private var method = "LZMA2"
+  @State private var dictionary = 0
+  @State private var word = 0
+  @State private var block = ""
+  @State private var threads = 0
+  @State private var volumes = ""
+  @State private var parameters = ""
+  @State private var update = ""
+  @State private var absolute = false
+  @State private var shared = false
+  @State private var delete = false
+  @State private var password = ""
+  @State private var repeatPassword = ""
+  @State private var visible = false
+  @State private var headers = false
+  @State private var encryption = "AES256"
+  @State private var links = false
+  @State private var hardLinks = false
+  @State private var latest = false
+  @State private var preserve = false
+  @State private var modified = true
+  @State private var memoryLimit = ""
+  @State private var created = false
+  @State private var accessed = false
+  @State private var options = false
+  @State private var confirm = false
+  @State private var message = ""
+  @State private var warning = false
+
+  private let inputs: [String]
+  @State private var module: URL?
+  private var sfx: Bool { module != nil && format == "7z" }
+
+  init(path: String, inputs: [String] = [], onRun: @escaping (String, [String], String) -> Void) {
+    _path = State(initialValue: path)
+    self.inputs = inputs
+    self.onRun = onRun
+  }
+
+  private func chooseModule() {
+    let picker = NSOpenPanel()
+    picker.message = tr("Select the original Windows 7-Zip module (7z.sfx).")
+    picker.allowedContentTypes = [UTType(filenameExtension: "sfx") ?? .data]
+    guard picker.runModal() == .OK, let url = picker.url else { return }
+    guard ArchiveInput.isWindowsModule(url) else { return fail(picker.message ?? "") }
+    module = url
+    if method == "BZip2" { method = "LZMA2" }
+    update = ""
+    if (path as NSString).pathExtension.lowercased() == "7z" {
+      path = (path as NSString).deletingPathExtension
+    }
+    if (path as NSString).pathExtension.lowercased() != "exe" { path += ".exe" }
+  }
+
+  private func disableModule() {
+    module = nil
+    if (path as NSString).pathExtension.lowercased() == "exe" {
+      path = (path as NSString).deletingPathExtension + ".7z"
+    }
+  }
+
+  private var sfxControls: some View {
+    HStack {
+      Toggle(
+        tr("Create SFX archive"),
+        isOn: Binding(
+          get: { sfx },
+          set: { enabled in
+            if enabled { chooseModule() } else { disableModule() }
+          }))
+      Spacer()
+      if let module {
+        Button("7z.sfx…", action: chooseModule).help(module.path)
+      } else {
+        Text("Windows").foregroundStyle(.secondary)
+      }
+    }.disabled(format != "7z" || !volume.isEmpty)
+      .help(tr("Select the original Windows 7-Zip module (7z.sfx)."))
+  }
+
+  private let formats = ["7z", "zip", "tar", "wim", "xz", "gzip", "bzip2"]
+  private var methods: [String] {
+    switch format {
+    case "7z": return sfx ? ["LZMA2", "LZMA", "PPMd"] : ["LZMA2", "LZMA", "PPMd", "BZip2"]
+    case "zip": return ["Deflate", "Deflate64", "BZip2", "LZMA", "PPMd"]
+    case "tar": return ["GNU", "POSIX"]
+    case "xz": return ["LZMA2"]
+    case "gzip": return ["Deflate"]
+    case "bzip2": return ["BZip2"]
+    default: return ["Copy"]
+    }
+  }
+  private var encryptable: Bool { format == "7z" || format == "zip" }
+  private var compressible: Bool { !["tar", "wim"].contains(format) }
+  private var lzma: Bool { method.hasPrefix("LZMA") && level != 0 }
+  private var allowsLimit: Bool { ["7z", "zip", "xz"].contains(format) && level > 0 }
+  private var dictionaryChoices: [(Int, String)] {
+    var choices = [(0, tr("Auto"))]
+    if method == "BZip2" {
+      choices += (1...9).map { ($0 * 100, String($0 * 100) + " " + tr("KB")) }
+    } else if lzma || method == "PPMd" {
+      let maximum = method == "PPMd" && format == "zip" ? 256 : 1024
+      choices += [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024].filter { $0 <= maximum }.map {
+        ($0, String($0) + " " + tr("MB"))
+      }
+    }
+    return choices
+  }
+  private var wordChoices: [(Int, String)] {
+    var values: [Int] = []
+    if method == "PPMd" {
+      values =
+        format == "zip" ? Array(2...16) : [2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32]
+    } else if method.hasPrefix("Deflate") || lzma {
+      values = [8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256]
+      values.append(lzma ? 273 : (method == "Deflate64" ? 257 : 258))
+    }
+    return [(0, tr("Auto"))] + values.map { ($0, String($0)) }
+  }
+  private var processors: Int { ProcessInfo.processInfo.activeProcessorCount }
+  private var volume: String {
+    volumes.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+  private var extra: [String] {
+    parameters.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+  }
+  private func fail(_ reason: String) {
+    message = reason
+    warning = true
+  }
+
+  private func validate() {
+    let target = (path as NSString).expandingTildeInPath
+    if !target.hasPrefix("/") || target.hasSuffix("/") || target.utf8.contains(0)
+      || ArchiveInput.isDirectory(target)
+    {
+      return fail(tr("Enter an absolute path for the archive."))
+    }
+    let targetURL = URL(fileURLWithPath: target).standardizedFileURL.resolvingSymlinksInPath()
+    if inputs.contains(where: {
+      URL(fileURLWithPath: $0).standardizedFileURL.resolvingSymlinksInPath() == targetURL
+    }) {
+      return fail(tr("The archive cannot replace one of its input files."))
+    }
+    if !inputs.isEmpty, ["xz", "gzip", "bzip2"].contains(format),
+      inputs.count != 1 || ArchiveInput.isDirectory(inputs[0])
+    {
+      return fail(tr("Select one regular file for this archive format."))
+    }
+    if sfx, let module {
+      guard ArchiveInput.isWindowsModule(module) else {
+        return fail(tr("Select the original Windows 7-Zip module (7z.sfx)."))
+      }
+      guard targetURL.pathExtension.lowercased() == "exe",
+        !FileManager.default.fileExists(atPath: target)
+      else {
+        return fail(tr("Choose a new .exe file for the self-extracting archive."))
+      }
+    }
+    guard ArchiveInput.validPassword(password) else {
+      return fail(tr("Password is too long or contains a line break."))
+    }
+    if format == "zip"
+      && (!password.utf8.allSatisfy({ (32...126).contains($0) })
+        || (encryption.hasPrefix("AES") && password.utf8.count > 99))
+    {
+      return fail(
+        tr(
+          "ZIP passwords must have at most 99 printable ASCII characters. For other passwords, select 7z."
+        ))
+    }
+    if !visible && password != repeatPassword { return fail(tr("Passwords do not match")) }
+    if !encryptable && !password.isEmpty {
+      return fail(
+        tr("This format does not support encryption. Choose 7z or zip or remove the password."))
+    }
+    if !ArchiveInput.validVolume(volume) { return fail(tr("Enter a volume size, e.g. 100M.")) }
+    if !extra.allSatisfy({ !$0.hasPrefix("-") && !$0.hasPrefix("@") && !$0.utf8.contains(0) }) {
+      return fail(tr("Enter method options without -m, e.g. fb=64."))
+    }
+    if delete || update == "-uq0x1z1" { confirm = true } else { run() }
+  }
+
+  private func run() {
+    var switches = ["-t" + format]
+    if sfx, let module { switches.append("-sfx" + module.path) }
+    if compressible { switches.append("-mx=\(level)") }
+    if level != 0 {
+      if format == "7z" {
+        switches.append("-m0=" + method)
+        if !block.isEmpty { switches.append("-ms=" + block) }
+      } else if format == "zip" {
+        switches.append("-mm=" + method)
+      }
+      let prefix = format == "7z" ? "-m0" : "-m"
+      if dictionary > 0 {
+        let key = method == "PPMd" ? "mem=" : "d="
+        switches.append(prefix + key + String(dictionary) + (method == "BZip2" ? "k" : "m"))
+      }
+      if word > 0 { switches.append(prefix + (method == "PPMd" ? "o=" : "fb=") + String(word)) }
+      if allowsLimit && !memoryLimit.isEmpty { switches.append("-mmemuse=" + memoryLimit) }
+      if compressible && threads > 0 { switches.append("-mmt=\(threads)") }
+    }
+    if format == "tar" { switches.append("-mm=" + method) }
+    if !update.isEmpty { switches.append(update) }
+    if !volume.isEmpty { switches.append("-v" + volume) }
+    if absolute { switches.append("-spf") }
+    if shared { switches.append("-ssw") }
+    if delete { switches.append("-sdel") }
+    if links { switches.append("-snl") }
+    if hardLinks && ["tar", "wim"].contains(format) { switches.append("-snh") }
+    if latest { switches.append("-stl") }
+    if preserve { switches.append("-ssp") }
+    if encryptable && !modified { switches.append("-mtm=off") }
+    if encryptable && created { switches.append("-mtc=on") }
+    if encryptable && accessed { switches.append("-mta=on") }
+    if !password.isEmpty {
+      if format == "7z" && headers { switches.append("-mhe=on") }
+      if format == "zip" { switches.append("-mem=" + encryption) }
+    }
+    switches += extra.map { "-m" + $0 }
+    onRun((path as NSString).expandingTildeInPath, switches, password)
+  }
+
+  private func row<T: Hashable>(_ label: String, _ value: Binding<T>, _ items: [(T, String)])
+    -> some View
+  {
+    HStack {
+      Text(label).lineLimit(2).minimumScaleFactor(0.82).frame(width: 140, alignment: .leading)
+      DialogMenu(title: label, value: value, items: items)
+    }
+  }
+
+  // Estimates adapted from CCompressDialog::GetMemoryUsage_Threads_Dict_DecompMem.
+  private var memory: (String, String) {
+    let n = threads == 0 ? processors : threads
+    if level == 0 { return ("1 " + tr("MB"), "1 " + tr("MB")) }
+    if method.hasPrefix("Deflate") {
+      return ("≈ \(4*n + (format == "zip" && n > 1 ? n*64 : 0)) " + tr("MB"), "2 " + tr("MB"))
+    }
+    if method == "BZip2" {
+      return ("≈ \(10*n + (format == "zip" && n > 1 ? n*64 : 0)) " + tr("MB"), "7 " + tr("MB"))
+    }
+    if method == "PPMd" {
+      let size = (dictionary == 0 ? 1 << (level - 1) : dictionary) + 2
+      let packed = format == "zip" ? (size + (n > 1 ? 64 : 0)) * n : size
+      return ("≈ \(packed) " + tr("MB"), "≈ \(size) " + tr("MB"))
+    }
+    guard lzma else { return ("—", "—") }
+    let d =
+      dictionary > 0 ? Double(dictionary) : ([1: 0.25, 3: 4, 5: 32, 7: 128, 9: 256][level] ?? 32)
+    let pair = level >= 5 && n > 1
+    let workers = method == "LZMA" && format != "zip" ? 1 : max(1, n / (pair ? 2 : 1))
+    let hash = max(level < 5 ? 1 : 0.25, d * (d > 32 ? 1 : 2))
+    let base = hash + d * (level >= 5 ? 8 : 4) + (pair ? 8 : 2)
+    let chunk = max(d, min(256, max(1, d * 4)))
+    var total = level == 9 ? 29.0 : 0
+    if workers == 1 || method == "LZMA" {
+      total +=
+        Double(workers) * (base + (d + 0.0625 + (pair ? 1 : 0)) * 1.5 + (workers > 1 ? 64 : 0))
+    } else {
+      total += Double(workers) * (base + chunk) + Double(workers + workers / 8 + 1) * chunk
+    }
+    return ("≈ \(Int(ceil(total))) " + tr("MB"), "≈ \(Int(ceil(d+2))) " + tr("MB"))
+  }
+
+  private var memoryRows: some View {
+    VStack(spacing: 4) {
+      HStack {
+        Text(tr("Memory usage for Compressing:")).lineLimit(2).minimumScaleFactor(0.8)
+        Spacer(minLength: 0)
+        Text(memory.0).fixedSize()
+        DialogMenu(
+          title: tr("Memory usage for Compressing:"), value: $memoryLimit,
+          items: [("", tr("Auto"))]
+            + ["10%", "25%", "50%", "75%", "80%", "90%", "100%"].map { ($0, $0) }
+        )
+        .frame(width: 72).disabled(!allowsLimit)
+      }
+      HStack {
+        Text(tr("Memory usage for Decompressing:"))
+        Spacer()
+        Text(memory.1)
+      }
+    }.help(tr("Estimate for the selected method without extra parameters"))
+  }
+
+  private var compression: some View {
+    VStack(alignment: .leading, spacing: 9) {
+      row(tr("Archive format:"), $format, formats.map { ($0, $0) }).onChange(of: format) {
+        old, new in
+        if module != nil { disableModule() }
+        let ext = ["gzip": "gz", "bzip2": "bz2"]
+        if (path as NSString).pathExtension.lowercased() == (ext[old] ?? old) {
+          path = (path as NSString).deletingPathExtension + "." + (ext[new] ?? new)
+        }
+        method = methods[0]
+        if new != "zip" { encryption = "AES256" }
+        level = compressible ? 5 : 0
+      }
+      row(
+        tr("Compression level:"), $level,
+        [
+          (0, "0 — " + tr("Store")), (1, "1 — " + tr("Fastest")),
+          (3, "3 — " + tr("Fast")),
+          (5, "5 — " + tr("Normal")), (7, "7 — " + tr("Maximum")),
+          (9, "9 — " + tr("Ultra")),
+        ]
+      ).disabled(!compressible)
+      row(tr("Compression method:"), $method, methods.map { ($0, $0) })
+        .disabled(methods.count == 1 || (level == 0 && format != "tar"))
+        .onChange(of: method) { _, _ in
+          dictionary = 0
+          word = 0
+        }
+      row(tr("Dictionary size:"), $dictionary, dictionaryChoices).disabled(
+        dictionaryChoices.count < 2 || level == 0)
+      row(tr("Word size:"), $word, wordChoices).disabled(wordChoices.count < 2 || level == 0)
+      row(
+        tr("Solid block size:"), $block,
+        [
+          ("", tr("Auto")), ("off", tr("Non-solid")), ("1m", "1 " + tr("MB")),
+          ("16m", "16 " + tr("MB")),
+          ("128m", "128 " + tr("MB")), ("1g", "1 " + tr("GB")), ("4g", "4 " + tr("GB")),
+          ("on", tr("Solid")),
+        ]
+      ).disabled(format != "7z" || level == 0)
+      row(
+        tr("Number of CPU threads:"), $threads,
+        [(0, tr("Auto") + " / \(processors)")] + (1...processors).map { ($0, String($0)) }
+      )
+      .disabled(!compressible || level == 0)
+      memoryRows
+      Text(tr("Split to volumes, bytes:"))
+      HStack {
+        TextField(tr("e.g. 100M"), text: $volumes)
+        Menu("") {
+          Button(tr("Do not split")) { volumes = "" }
+          ForEach(["10M", "100M", "700M", "1G", "4G"], id: \.self) { size in
+            Button(size) { volumes = size }
+          }
+        }.menuStyle(.borderlessButton).buttonStyle(.plain).frame(width: 26)
+      }.disabled(sfx)
+      Text(tr("Parameters:"))
+      TextField(tr("e.g. mc=32"), text: $parameters)
+      Button(tr("Options…")) { options = true }.popover(isPresented: $options) { advanced }
+    }.frame(width: 330)
+  }
+
+  private var advanced: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(tr("Options")).font(.headline)
+      Toggle(tr("Store symbolic links"), isOn: $links)
+      Toggle(tr("Store hard links"), isOn: $hardLinks).disabled(
+        !["tar", "wim"].contains(format))
+      Divider()
+      Text(tr("Time")).font(.headline)
+      Toggle(tr("Store modification time"), isOn: $modified).disabled(!encryptable)
+      Toggle(tr("Store creation time"), isOn: $created).disabled(!encryptable)
+      Toggle(tr("Store last access time"), isOn: $accessed).disabled(!encryptable)
+      Toggle(tr("Set archive time to latest file time"), isOn: $latest)
+      Toggle(tr("Do not change source files last access time"), isOn: $preserve)
+      HStack {
+        Spacer()
+        Button(tr("OK")) { options = false }
+      }
+    }.padding().frame(width: 390)
+  }
+
+  private var settings: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      row(
+        tr("Update mode:"), $update,
+        [
+          ("", tr("Add and replace files")), ("-ux1z1", tr("Update and add files")),
+          ("-ur0x1z1", tr("Freshen existing files")), ("-uq0x1z1", tr("Synchronize files")),
+        ]
+      ).disabled(sfx)
+      row(
+        tr("Path mode:"), $absolute,
+        [(false, tr("Relative pathnames")), (true, tr("Absolute pathnames"))])
+      GroupBox(tr("Options")) {
+        VStack(alignment: .leading, spacing: 9) {
+          sfxControls
+          Toggle(tr("Compress shared files"), isOn: $shared)
+          Toggle(tr("Delete files after compression"), isOn: $delete)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
+      }
+      GroupBox(tr("Encryption")) {
+        VStack(alignment: .leading, spacing: 8) {
+          Text(tr("Enter password:"))
+          PasswordEntry(password: $password, visible: visible)
+          Text(tr("Reenter password:")).disabled(visible)
+          SecureField("", text: $repeatPassword).disabled(visible)
+          Toggle(tr("Show password"), isOn: $visible)
+          row(
+            tr("Encryption method:"), $encryption,
+            format == "zip"
+              ? [
+                ("AES256", "AES-256"), ("AES192", "AES-192"), ("AES128", "AES-128"),
+                ("ZipCrypto", "ZipCrypto"),
+              ] : [("AES256", "AES-256")]
+          ).disabled(format != "zip")
+          Toggle(tr("Encrypt file names"), isOn: $headers).disabled(
+            format != "7z" || password.isEmpty)
+        }.padding(6)
+      }.disabled(!encryptable && password.isEmpty && repeatPassword.isEmpty)
+    }.frame(width: 346)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text(tr("Archive:"))
+        PathEntry(path: $path, folder: false)
+      }
+      HStack(alignment: .top, spacing: 24) {
+        compression
+        settings
+      }
+      Divider()
+      DialogButtons(
+        help: tr(
+          "7z and zip support encryption. For gzip, bzip2 and xz choose a single file. Add K, M or G to the volume size. Enter method options separated by spaces, without -m."
+        ), run: validate)
+    }.modifier(DialogWindow(title: tr("Add to archive")))
+      .alert(message, isPresented: $warning) { Button(tr("OK")) {} }
+      .alert(tr("Confirm Multiple File Delete"), isPresented: $confirm) {
+        Button(tr("Continue"), role: .destructive, action: run)
+        Button(tr("Cancel"), role: .cancel) {}
+      } message: {
+        Text(
+          (delete ? tr("7-Zip will delete the source files after compression.") + " " : "")
+            + (update == "-uq0x1z1" ? tr("Synchronization may delete archive entries.") : ""))
+      }
+  }
+}

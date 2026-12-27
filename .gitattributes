@@ -1,0 +1,8 @@
+*.dsp text eol=crlf
+*.dsw text eol=crlf
+Asm/** linguist-vendored
+C/** linguist-vendored
+CPP/** linguist-vendored
+DOC/** linguist-vendored
+Mac/Languages/*.lproj/** linguist-generated
+Mac/Languages/Source/Lang/** linguist-vendored

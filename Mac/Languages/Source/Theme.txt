@@ -1,0 +1,90 @@
+af Tema|Lig|Donker
+an Tema|Claro|Escuro
+ar المظهر|فاتح|داكن|إظهار في Finder|إظهار الملفات المخفية|مسح المفضلة|حفظ|استبدال الملف…|نقل إلى سلة المهملات|حذف من الأرشيف|تلقائي
+ast Tema|Claru|Escuru
+az Mövzu|Açıq|Tünd
+ba Тема|Яҡты|Ҡараңғы
+be Тэма|Светлая|Цёмная
+bg Тема|Светла|Тъмна
+bn থিম|হালকা|গাঢ়
+br Neuz|Sklaer|Teñval
+ca Tema|Clar|Fosc
+co Tema|Chjaru|Scuru
+cs Motiv|Světlý|Tmavý|Zobrazit ve Finderu|Zobrazit skryté soubory|Vymazat oblíbené|Uložit|Nahradit soubor…|Přesunout do koše|Odstranit z archivu|Automaticky
+cy Thema|Golau|Tywyll
+da Tema|Lys|Mørk
+de Design|Hell|Dunkel|Im Finder anzeigen|Versteckte Dateien anzeigen|Favoriten leeren|Sichern|Datei ersetzen…|In den Papierkorb legen|Aus dem Archiv löschen|Automatisch
+el Θέμα|Ανοιχτό|Σκούρο
+eo Etoso|Hela|Malhela
+es Tema|Claro|Oscuro|Mostrar en Finder|Mostrar archivos ocultos|Borrar favoritos|Guardar|Reemplazar archivo…|Mover a la papelera|Eliminar del archivo|Automático
+et Kujundus|Hele|Tume
+eu Gaia|Argia|Iluna
+ext Tema|Claru|Escuru
+fa پوسته|روشن|تیره
+fi Teema|Vaalea|Tumma
+fr Thème|Clair|Sombre|Afficher dans le Finder|Afficher les fichiers masqués|Effacer les favoris|Enregistrer|Remplacer le fichier…|Placer dans la corbeille|Supprimer de l’archive|Automatique
+fur Teme|Clâr|Scûr
+fy Tema|Ljocht|Tsjuster
+ga Téama|Geal|Dorcha
+gl Tema|Claro|Escuro
+gu થીમ|આછું|ઘેરું
+he ערכת נושא|בהיר|כהה
+hi थीम|हल्की|गहरी
+hr Tema|Svijetla|Tamna
+hu Téma|Világos|Sötét
+hy Թեմա|Բաց|Մուգ
+id Tema|Terang|Gelap
+io Temo|Klara|Obskura
+is Þema|Ljóst|Dökkt
+it Tema|Chiaro|Scuro|Mostra nel Finder|Mostra file nascosti|Cancella preferiti|Salva|Sostituisci file…|Sposta nel Cestino|Elimina dall’archivio|Automatico
+ja 外観|ライト|ダーク|Finderに表示|隠しファイルを表示|お気に入りを消去|保存|ファイルを置換…|ゴミ箱に入れる|書庫から削除|自動
+ka თემა|ღია|მუქი
+kaa Tema|Jarıq|Qarańǵı
+kab Asentel|Aceɛlal|Aberkan
+kk Тақырып|Ашық|Қараңғы
+ko 테마|라이트|다크|Finder에서 보기|숨김 파일 표시|즐겨찾기 지우기|저장|파일 바꾸기…|휴지통으로 이동|압축 파일에서 삭제|자동
+ku-ckb ڕووکار|ڕووناک|تاریک
+ku Mijar|Ronahî|Tarî
+ky Тема|Ачык|Караңгы
+lij Tema|Ciæo|Scûo
+lt Tema|Šviesi|Tamsi
+lv Motīvs|Gaišs|Tumšs
+mk Тема|Светла|Темна
+mn Загвар|Цайвар|Бараан
+mng ᠰᠡᠳᠦᠪ|ᠭᠡᠷᠡᠯᠲᠦ|ᠬᠠᠷᠠᠩᠭᠤᠢ
+mr थीम|फिकट|गडद
+ms Tema|Cerah|Gelap
+nb Tema|Lys|Mørk
+ne थिम|उज्यालो|अँध्यारो
+nl Thema|Licht|Donker|Toon in Finder|Verborgen bestanden tonen|Favorieten wissen|Bewaar|Bestand vervangen…|Verplaats naar prullenmand|Uit archief verwijderen|Automatisch
+nn Tema|Lyst|Mørkt
+pa-in ਥੀਮ|ਹਲਕਾ|ਗੂੜ੍ਹਾ
+pl Motyw|Jasny|Ciemny|Pokaż w Finderze|Pokaż ukryte pliki|Wyczyść ulubione|Zachowaj|Zastąp plik…|Przenieś do Kosza|Usuń z archiwum|Automatycznie
+ps بڼه|روښانه|تیاره
+pt-br Tema|Claro|Escuro|Mostrar no Finder|Mostrar arquivos ocultos|Limpar favoritos|Salvar|Substituir arquivo…|Mover para o Lixo|Excluir do arquivo|Automático
+pt Tema|Claro|Escuro|Mostrar no Finder|Mostrar ficheiros ocultos|Limpar favoritos|Guardar|Substituir ficheiro…|Mover para o Lixo|Remover do arquivo|Automático
+ro Temă|Luminoasă|Întunecată
+sa विषयः|प्रकाशः|अन्धकारः
+si තේමාව|ලා|අඳුරු
+sk Motív|Svetlý|Tmavý
+sl Tema|Svetla|Temna
+sq Tema|E çelët|E errët
+sr-spc Тема|Светла|Тамна
+sr-spl Tema|Svetla|Tamna
+sv Tema|Ljust|Mörkt
+sw Mandhari|Angavu|Giza
+ta தீம்|வெளிர்|அடர்
+tg Мавзуъ|Равшан|Торик
+th ธีม|สว่าง|มืด
+tk Tema|Açyk|Garaňky
+tr Tema|Açık|Koyu|Finder’da göster|Gizli dosyaları göster|Sık kullanılanları temizle|Kaydet|Dosyayı değiştir…|Çöp Sepeti’ne taşı|Arşivden sil|Otomatik
+tt Тема|Якты|Караңгы
+ug ئۇسلۇب|يورۇق|قاراڭغۇ
+uk Тема|Світла|Темна|Показати у Finder|Показувати приховані файли|Очистити вибране|Зберегти|Замінити файл…|Перемістити до Смітника|Видалити з архіву|Автоматично
+uz-cyrl Мавзу|Ёруғ|Қоронғи
+uz Mavzu|Yorugʻ|Qorongʻi
+va Tema|Clar|Fosc
+vi Chủ đề|Sáng|Tối
+yo Àkòrí|Ìmọ́lẹ̀|Òkùnkùn
+zh-cn 主题|浅色|深色|在访达中显示|显示隐藏文件|清空收藏夹|保存|替换文件…|移到废纸篓|从压缩包中删除|自动
+zh-tw 主題|淺色|深色|在 Finder 中顯示|顯示隱藏檔案|清除我的最愛|儲存|取代檔案…|移到垃圾桶|從壓縮檔刪除|自動

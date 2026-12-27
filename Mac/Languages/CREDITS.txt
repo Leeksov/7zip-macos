@@ -1,0 +1,430 @@
+7-Zip 26.06 language resources
+Copyright (C) 1999-2026 Igor Pavlov.
+Converted from the original Lang directory for this unofficial macOS port.
+Additional messages and theme options are specific to this port. See License.txt.
+
+Afrikaans (af)
+4.09 : Petri Jooste
+
+Aragonese (an)
+: Feliciano Martínez Tur
+9.07 : Juan Pablo Martínez
+
+Arabic (ar)
+9.07 :ترجمةالأستاذ:عوض آل-عائض الغامدي
+9.07 : Awadh A Al-Ghaamdi
+15.00 : 2016-08-28 : تعديل وتصحيح الترجمة: سيف حسام الأسدي
+15.00 : 2016-08-28 : Saif H Al-asadi (edited and corrected)
+20.00 : 2020-04-01 : Ammar Kurd (Edits and corrections)
+25.01 : 2025-08-04 : Amer Alhlhli (عامر الحلحلي)
+
+Asturian (ast)
+4.07 : Dinamiteru
+
+Azerbaijani (az)
+9.07 : F@rhad
+24.07 : 2024-07-23 : User
+
+Bashkir (ba)
+9.20 : Haqmar
+
+Belarusian (be)
+: Kirill Gulyakevitch
+9.07 : 2011-03-15 : Drive DRKA
+
+Bulgarian (bg)
+: chavv
+: icobgr
+4.65: Vassia Atanassova
+23.01: Dimitar Mihaylov
+
+Bangla (bn)
+4.46 : Team Oruddho (Fahad Mohammad Shaon, Mahmud Hassan)
+
+Breton (br)
+3.12 : KAD-Korvigelloù An Drouizig
+
+Catalan (ca)
+9.07 : Josep Casals, Marc Folch.
+17.01 : Benet R. i Camps (BennyBeat).
+
+Corsican (co)
+24.04 : 2024-04-06 : Patriccollu di Santa Maria è Sichè (Latest Update)
+22.00 : 2022-06-21 : Patriccollu di Santa Maria è Sichè (Update)
+15.00 : 2015-04-26 : Patriccollu di Santa Maria è Sichè (Update)
+9.20 : 2010-12-12 : Patriccollu di Santa Maria è Sichè (Creation)
+
+Czech (cs)
+4.30 : Milan Hrubý
+4.33 : Michal Molhanec
+9.07 : Jiří Malák
+15.00 : Kryštof Černý
+23.01 : 2023-06-20 : Patrik (Pa4k) Špaňo
+24.08 : 2024-08-30 : Jirka V. (paradroid)
+
+Welsh (cy)
+4.37 : Owain Lewis
+
+Danish (da)
+: Jakob Schmidt
+9.07 : Kian Andersen, Jørgen Rasmussen
+15.00 : 2016-11-25 : scootergrisen
+
+German (de)
+2.30 : Soeren Finster
+4.07 : JAK-Software.DE
+9.07 : Joachim Henke
+23.01 : René Gennes
+24.04 : Sandro Giallella
+
+Greek (el)
+: Vasileios Karakoidas, Jacaranda Bill, Vasilis Kosmidis
+9.07 : SkyHi [HDManiacs Team]
+15.00 : 2015-05-07: Pete D
+24.04 : 2024-04-05: John Stamatakis
+
+English (en)
+24.04 : 2024-04-05 : Igor Pavlov
+
+Esperanto (eo)
+4.37 : Dmitri Gabinski
+
+Spanish (es)
+: Pablo Rodriguez
+: Jbc25
+: 2007-09-05 : Guillermo Gabrielli
+9.07 : 2010-06-10 : Purgossu
+2010-10-23 : Sergi Medina (corrected)
+18.00 : 2018-01-10 : Agustín Bou (updated)
+22.00 : 2023-05-13 : Toño Calo (updated and minor fixes)
+24.04 : 2024-04-25 : MELERIX (updated and various fixes)
+
+Estonian (et)
+3.09 : Kaupo Suviste
+9.07 : Mihkel Tõnnov
+
+Basque (eu)
+15.12 : 2015-12-04 : Xabier Aramendi
+
+Extremaduran (ext)
+: Miguel Angel
+9.07 : Purgossu
+
+Farsi (fa)
+3.12 : Edris Naderan
+4.53 : Mehdi Farhadi
+9.22 : Hessam Mohamadi
+22.00: Mohammad Ali Sohrabi
+
+Finnish (fi)
+3.08 : Ari Ryynanen
+4.30 : Jarko P.
+4.42 : Juhani Valtasalmi
+9.35 : T.Sakkara
+15.05 : 2015-08-07 : Lauri Kenttä
+19.00 : 2020-12-28 : Sampo Hippeläinen
+
+French (fr)
+4.07 : Nicolas Sierro
+9.07 : Philippe Berthault
+15.14 : Sylvain St-Amand (SSTSylvain)
+22.00 : 2022-06-09 : Lolo S.
+23.01 : 2023-12-20 : Denis G (Need74)
+24.09 : 2024-12-28 : Lolo S.
+
+Friulian (fur)
+4.60 : Andrea Decorte (Klenje) : secont l'ortografie uficiâl de Provincie di Udin
+
+Frisian (fy)
+4.53 : Berend Ytsma
+
+Irish (ga)
+9.07 : Seanán Ó Coistín
+
+Galician (gl)
+3.12 : 2007-11-22 : Xosé Calvo
+9.20 : 2014-11-26 : enfeitizador
+15.00 : 2016-02-01 : enfeitizador
+22.00 : 2023-05-13 : enfeitizador
+
+Gujarati, Indian, હિન્દુસ્તાન (gu)
+9.07 : Vinayy Sharrma : વિનય શર્મા દ્વારા અનુવાદિત
+
+Hebrew (he)
+: peterg
+: Gal Brill
+9.13 : 2010-04-30 : Jonathan Lahav
+19.00 : 2020-05-01 : ION
+
+Hindi, Indian, हिन्दुस्तान (hi)
+9.07 : Vinayy Sharrma : अनुवाद विनय शर्मा
+
+Croatian (hr)
+3.12 : Alan Šimek
+4.53 : Hasan Osmanagić
+9.07 :
+15.05 : 2015-06-15 : Stjepan Treger
+
+Hungarian (hu)
+03.12 : 2003.12.11 : Jozsef Tamas Herczeg
+09.16 : 2010.09.08 : Nyilas MISY
+15.00 : 2021.11.09 : Barnabas Kovacs
+22.01 : 2022.07.15 : John Fowler
+25.00 : 2025.07.05 : John Fowler
+
+Armenian (hy)
+: Gevorg Papikyan
+15.00 : Hrant Ohanyan
+
+Indonesian (id)
+24.04 : 2024-05-13 : FranZo
+
+Ido (io)
+4.08 : iZoom
+
+Icelandic (is)
+19.02 : 2019-11-12 : Stefán Örvar Sigmundsson
+
+Italian (it)
+4.07 : Leandro Spagnol
+: Vincenzo Reale (some corrections)
+15.05 : 2015-06-17 : TJL73
+17.00 : 2017-02-01 : Massimo Castiglia
+18.03 : 2018-01-15 : POLAR
+24.04 : 2024-04-05 : TJL73
+
+Japanese (ja)
+:            : Komuro
+:            : Mick
+:            : 2chBBS-software
+:            : Crus Mitsuaki
+9.23 : 2011-06-22 : nabeshin
+24.06 : 2024-06-15 : Stepanushkin Dmitry
+24.09 : 2024-11-30 : Rukoto Luther
+
+Georgian (ka)
+9.23 : 2011-09-25 : Translated by Giorgi Maghlakelidze, original translation by Dimitri Gogelia
+
+Karakalpak - Latin (kaa)
+9.07 : Atabek Murtazaev
+
+Kabyle (kab)
+15.00 : 2018-02-27 : Belkacem Mohammed
+
+Kazakh (kk)
+9.07 : Arslan Beisenov, Arman Beisenov
+
+Korean (ko)
+2.30 : 2003-01-24 : ZannyLim (임재형)
+3.08 : 2003-08-19 : bzImage
+4.52 : 2007-08-03 : Hyeong il Kim (kurt Sawyer)
+4.58 : 2008-06-15 : Dong-yoon Han (한동윤)
+9.07 : 2010-06-20 : Dong-yoon Han (한동윤)
+15.12 : 2015-11-26 : WINTERSCENERY (Ji-yong BAE)
+24.05 : 2024-05-18 : WINTERSCENERY (Ji-yong BAE)
+26.00 : 2026-03-01 : WINTERSCENERY (Ji-yong BAE)
+
+Kurdish - Sorani (ku-ckb)
+: Ara Bakhtiar
+4.66 : Ara Qadir
+
+Kurdish (ku)
+4.37 : Rizoyê Xerzî
+
+Kyrgyz (ky)
+9.20 : Kalil uulu Bolot
+
+Ligurian (lij)
+9.07 : GENOVES
+
+Lithuanian (lt)
+2.30 : Marius Navickas
+4.57 : Domas Jokubauskis
+15.05 : Vaidas777
+26.02 : Dalius Gužauskas (aka Tichij)
+
+Latvian (lv)
+4.10 : Armands Radzuška
+
+Macedonian (mk)
+4.09 : Gabriel Stojanoski
+
+Mongolian (mn)
+3.12 : Bayar
+: Bayarsaikhan
+
+Mongolian (Unicode) (mng)
+9.20:
+Saqirilatu Mongolqileb
+last updated: 2014-1-1
+
+Mongolian (MenkCode) (mng2)
+9.20:
+Saqirilatu Mongolqileb
+last updated: 2013-12-11
+Update and Spelling corrected Bayarsaikhan
+
+Marathi (mr)
+4.42 : अनुवाद सुबोध गायकवाड (Subodh Gaikwad)
+
+Malay (ms)
+4.30 : Khairul Ridhwan Bin Omar
+
+Norwegian Bokmal (nb)
+4.45 : Jostein Christoffer Andersen
+: Kjetil Hjartnes
+: Robert Grønning
+
+Nepali (ne)
+4.37 : Shiva Pokharel, Mahesh Subedi
+
+Dutch (nl)
+: Bert van Velsen
+4.26 : Jeroen van der Weijde.
+: Harm Hilvers
+9.07 : Jeroen Tulp
+15.00 : Jeroen Tulp
+21.03 : Quinten Althues
+21.05 : Jeroen Tulp
+24.04 : Jeroen Tulp : 2024-05-13
+
+Norwegian Nynorsk (nn)
+4.45 : Robert Grønning
+
+Punjabi, Indian (pa-in)
+4.53 : Gurmeet Singh Kochar
+
+Polish (pl)
+: cienislaw
+: pixel
+9.07 : F1xat
+9.33 : Łukasz Maria P. Pastuszczak
+22.00 : Michał L.
+24.04 : Piter, Michał L.
+
+Pashto (ps)
+4.53 : 2007-12-26 : Pathanisation Project
+
+Portuguese Brazilian (pt-br)
+: Francisco Jr
+4.37  : Fabricio Biazzotto
+24.06 : Atualizado por Felipe
+
+Portuguese Portugal (pt)
+:            : Carlos Macao
+:            : João Alves
+:            : João Frade (100 NOME TR)
+4.46 :            : Rui Costa
+9.17 :            : Sérgio Marques
+15.00 :            : Rui Aguiar
+15.00 : 2022-03-22 : Hugo Carvalho
+22.00 : 2022-06-28 : Hugo Carvalho
+24.07 : 2024-06-18 : Hugo Carvalho
+
+Romanian (ro)
+4.59 : Lucian Nan
+23.00 : 2023-07-22 : Marius Hudea
+24.05 : 2024-05-19 : Miloiu Andrei-Valentin
+
+Russian (ru)
+24.04 : 2024-04-05 : Igor Pavlov
+
+Sanskrit, Indian, हिन्दुस्तानं (sa)
+9.07 : Vinayy Sharrma, अनुवादं विनय शर्मा
+
+Sinhala (si)
+4.59 : සුපුන් බුධාජීව (Supun Budhajeewa)
+15.00 : හෙළබස සමූහය (HelaBasa Group)
+
+Slovak (sk)
+: Tomas Tomasek
+9.07 : Pavel Devečka
+9.38 beta : 2015-01-11 : Roman Horváth
+24.02 : Milan Šalka
+26.03 : 2026-09-07 : Patrik Špaňo (Pa4k)
+
+Slovenian (sl)
+22.01 : 2022-07-17 : Jadran Rudec
+
+Albanian (sq)
+4.37 : Mikel Hasko
+
+Serbian - Cyrillic (sr-spc)
+: Lazar
+9.07 : Ozzii
+
+Serbian - Latin (sr-spl)
+: Lazar
+9.07 : Ozzii
+
+Swedish (sv)
+: Andreas M Nilsson, Christoffer Enqvist
+4.59 : Bernhard Eriksson
+22.00 : (2022-06-20) Mikael Hiort af Ornäs
+
+Swahili (sw)
+15.00 : 2020-05-15 : Mara Gati Lucky
+
+Tamil (ta)
+3.13 : Ve Elanjelian : ThamiZha! team
+
+Tajik (tg)
+20.02 : 2020-10-20 : Shamsiddinov Zafar
+
+Thai (th)
+4.09 : Chayanon Ruamcharoen
+4.10 : Zafire06
+9.13 : Kom10
+
+Turkmen (tk)
+19.00 : 2019-03-04 : Merdan NURIYEV Hazar-Balkan H.K.
+
+Turkish (tr)
+24.04 : 2024-04-09 : Ahmet Murat ÖZHAN
+22.00 : 2023-05-28 : Emir SARI
+15.00 : 2018-11-21 : Kaya Zeren
+9.07 : 2009-09-22 : X-FoRcE
+
+Tatar (tt)
+15.10 : 2017-02-12 : Bulat Ibrahim
+
+Uyghur (ug)
+4.59 : Sahran
+
+Ukrainian (uk)
+: Andrij Ilechko
+: Mokiy Mazaylo
+: Sergiy Gontaruk
+: Misha Padalka
+23.01 : 2023-06-20 : Yurii Petrashko
+24.04 : 2024-04-17 : MrIkso
+
+Uzbek-Cyrillic (uz-cyrl)
+20.02 : 2020-10-21 : Shamsiddinov Zafar
+
+Uzbek (uz)
+20.02 : 2020-10-20 : Shamsiddinov Zafar
+
+Valencian (va)
+4.26 : Tomas Miralles
+4.44 : Fernando Verdú
+24.05 : 2024-05-23 : David Chova
+
+Vietnamese (vi)
+2.30 :            : Tran Hong Ha
+4.42 :            : Le Vu Hoang
+4.48 :            : Nguyen Hong Quan
+9.07 : 2011-04-12 : Vietnamize Team
+
+Yoruba (yo)
+15.00 : 2015-03-29 : Ibrahim Oyekan
+
+Chinese Simplified (zh-cn)
+2.30 : 2002-09-07 : Modern Tiger, kaZek, Hutu Li
+3.08 : 2003-08-29 : Tunghsiao Liu
+22.00 : 2022-06-09 : Tunghsiao Liu
+24.05 : 2024-05-16 : MagicGenius
+
+Chinese Traditional (zh-tw)
+4.59 : Leon Tseng, sec2, 琥珀
+9.07 - 24.04 : Jack Pang

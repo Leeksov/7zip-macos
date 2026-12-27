@@ -1,0 +1,1658 @@
+{
+  "2 Panels": {
+    "id": 732
+  },
+  "64-bit": {
+    "id": 1041
+  },
+  "7-Zip Help": {
+    "id": 505,
+    "ru": "Справка 7-Zip"
+  },
+  "7-Zip error": {
+    "ru": "Ошибка 7-Zip"
+  },
+  "7-Zip error (code %@).": {
+    "ru": "Ошибка 7-Zip (код %@)."
+  },
+  "7-Zip is free software": {
+    "id": 2901
+  },
+  "7-Zip will delete the source files after compression.": {
+    "ru": "После сжатия 7-Zip удалит исходные файлы."
+  },
+  "7-Zip will delete the source files after compression. ": {
+    "id": 4019,
+    "ru": "После сжатия 7-Zip удалит исходные файлы. "
+  },
+  "7z and zip support encryption. For gzip, bzip2 and xz choose a single file. Add K, M or G to the volume size. Enter method options separated by spaces, without -m.": {
+    "ru": "7z и zip поддерживают шифрование. Для gzip, bzip2 и xz выберите один файл. При разбиении на тома добавьте к размеру K, M или G. Параметры метода вводятся через пробел без префикса -m."
+  },
+  "7zz is missing from this application bundle.": {
+    "ru": "Не удалось найти программу 7zz в пакете приложения."
+  },
+  "<Archive>": {
+    "id": 2321
+  },
+  "<Folder>": {
+    "id": 2320
+  },
+  "About 7-Zip": {
+    "id": 2900
+  },
+  "About 7-Zip…": {
+    "id": 961
+  },
+  "Absolute pathnames": {
+    "id": 3413
+  },
+  "Accessed": {
+    "id": 1011
+  },
+  "Action": {
+    "id": 7803
+  },
+  "Add": {
+    "id": 7200
+  },
+  "Add and replace files": {
+    "id": 4060
+  },
+  "Add folder to Favorites": {
+    "id": 800,
+    "ru": "Добавить папку в избранное"
+  },
+  "Add folder to Favorites as": {
+    "id": 800
+  },
+  "Add to archive": {
+    "id": 4000
+  },
+  "Add to archive…": {
+    "id": 2324
+  },
+  "Add to {0}": {
+    "id": 2328
+  },
+  "Adding": {
+    "id": 3320
+  },
+  "All Files": {
+    "id": 4071
+  },
+  "All users": {
+    "id": 2202
+  },
+  "Allow archive unpacking": {
+    "id": 7820
+  },
+  "Alternate Stream": {
+    "id": 1063
+  },
+  "Alternate Streams": {
+    "id": 1075
+  },
+  "Alternate Streams Size": {
+    "id": 1076
+  },
+  "Alternative selection mode": {
+    "id": 2507
+  },
+  "Analyzing": {
+    "id": 3322
+  },
+  "Anti": {
+    "id": 1021
+  },
+  "Archive": {
+    "id": 4001,
+    "ru": "Архив"
+  },
+  "Archive Toolbar": {
+    "id": 750
+  },
+  "Archive format:": {
+    "id": 4003
+  },
+  "Archive unpacking was skipped.": {
+    "id": 7822
+  },
+  "Archive:": {
+    "id": 4001
+  },
+  "Archives:": {
+    "id": 3907
+  },
+  "Are you sure you want to cancel?": {
+    "id": 448
+  },
+  "Are you sure you want to copy files to archive": {
+    "id": 6011
+  },
+  "Are you sure you want to delete '{0}'?": {
+    "id": 6103
+  },
+  "Are you sure you want to delete the folder '{0}' and all its contents?": {
+    "id": 6104
+  },
+  "Are you sure you want to delete these {0} items?": {
+    "id": 6105
+  },
+  "Are you sure you want to split file into %@ volumes?": {
+    "id": 7305,
+    "ru": "Создать томов: %@?"
+  },
+  "Are you sure you want to split file into {0} volumes?": {
+    "id": 7305
+  },
+  "Ask before overwrite": {
+    "id": 3421
+  },
+  "Associate 7-Zip with:": {
+    "id": 2201
+  },
+  "Attributes": {
+    "id": 1009
+  },
+  "Auto": {
+    "ru": "Авто"
+  },
+  "Auto Refresh": {
+    "id": 738
+  },
+  "Auto Rename": {
+    "id": 3505
+  },
+  "Auto rename": {
+    "id": 3424
+  },
+  "Auto rename existing files": {
+    "id": 3425
+  },
+  "Aux": {
+    "id": 1064
+  },
+  "B": {
+    "ru": "Б"
+  },
+  "Back": {
+    "id": 735,
+    "ru": "Вернуться"
+  },
+  "Background": {
+    "id": 444
+  },
+  "Benchmark": {
+    "id": 7600
+  },
+  "Big-endian": {
+    "id": 1042
+  },
+  "Block": {
+    "id": 1027
+  },
+  "Blocks": {
+    "id": 1038
+  },
+  "Bookmark": {
+    "id": 801
+  },
+  "Browse": {
+    "id": 4070
+  },
+  "CPU": {
+    "id": 1043
+  },
+  "CPU Usage": {
+    "id": 7608
+  },
+  "CRC checksum for data and names:": {
+    "id": 7503
+  },
+  "CRC checksum for data:": {
+    "id": 7502
+  },
+  "CRC failed": {
+    "id": 3723
+  },
+  "CRC failed in '{0}'. File is broken.": {
+    "id": 3702
+  },
+  "CRC failed in encrypted file '{0}'. Wrong password?": {
+    "id": 3704
+  },
+  "Calculate checksum": {
+    "id": 553
+  },
+  "Cancel": {
+    "id": 402
+  },
+  "Cannot create folder '{0}'": {
+    "id": 3003
+  },
+  "Cannot detect file as part of split file": {
+    "id": 7404
+  },
+  "Cannot find more than one part of split file": {
+    "id": 7405,
+    "ru": "Не удалось найти несколько томов."
+  },
+  "Cannot open encrypted archive '{0}'. Wrong password?": {
+    "id": 3006
+  },
+  "Cannot open file": {
+    "ru": "Не удалось открыть файл"
+  },
+  "Cannot open file '{0}' as archive": {
+    "id": 3005
+  },
+  "Cannot open the file as {0} archive": {
+    "id": 3017
+  },
+  "Cannot start editor.": {
+    "id": 3011
+  },
+  "Cannot update file\n'{0}'": {
+    "id": 3010
+  },
+  "Cascaded context menu": {
+    "id": 2302
+  },
+  "Change allowed limit for next operations": {
+    "id": 7801
+  },
+  "Characteristics": {
+    "id": 1047
+  },
+  "Checksum": {
+    "id": 1046
+  },
+  "Checksum calculating…": {
+    "id": 7500
+  },
+  "Checksum information": {
+    "id": 7501,
+    "ru": "Контрольная Сумма"
+  },
+  "Choose": {
+    "ru": "Выбрать"
+  },
+  "Choose a new .exe file for the self-extracting archive.": {
+    "ru": "Выберите новый файл .exe для самораспаковывающегося архива."
+  },
+  "Clear favorites": {
+    "ru": "Очистить избранное"
+  },
+  "Close": {
+    "id": 408
+  },
+  "Cluster Size": {
+    "id": 1058
+  },
+  "Code Page": {
+    "id": 1083
+  },
+  "Combine Files": {
+    "id": 7400
+  },
+  "Combine Files ": {
+    "id": 7400,
+    "ru": "Объединить файлы • "
+  },
+  "Combine files…": {
+    "id": 550
+  },
+  "Combine to": {
+    "id": 7401,
+    "ru": "Объединить в папку"
+  },
+  "Combine to:": {
+    "id": 7401
+  },
+  "Combining…": {
+    "id": 7402
+  },
+  "Comment": {
+    "id": 6401,
+    "ru": "Комментарий"
+  },
+  "Comment:": {
+    "id": 6401
+  },
+  "Comment:…": {
+    "id": 6401,
+    "ru": "Комментарий…"
+  },
+  "Commented": {
+    "id": 1014
+  },
+  "Comment…": {
+    "id": 552
+  },
+  "Compare files…": {
+    "ru": "Сравнить файлы…"
+  },
+  "Compare…": {
+    "ru": "Сравнить…"
+  },
+  "Comparing files…": {
+    "ru": "Сравнение файлов…"
+  },
+  "Compress and email…": {
+    "id": 2329
+  },
+  "Compress shared files": {
+    "id": 4013
+  },
+  "Compress to {0} and email": {
+    "id": 2330
+  },
+  "Compressing": {
+    "id": 7602
+  },
+  "Compression": {
+    "id": 3301,
+    "ru": "Сжатие"
+  },
+  "Compression level:": {
+    "id": 4004
+  },
+  "Compression method:": {
+    "id": 4005
+  },
+  "Compression ratio:": {
+    "id": 3905
+  },
+  "Computer": {
+    "id": 7100
+  },
+  "Confirm File Copy": {
+    "id": 6010
+  },
+  "Confirm File Delete": {
+    "id": 6100
+  },
+  "Confirm File Replace": {
+    "id": 3500
+  },
+  "Confirm Folder Delete": {
+    "id": 6101
+  },
+  "Confirm Multiple File Delete": {
+    "id": 6102
+  },
+  "Confirm Splitting": {
+    "id": 7304
+  },
+  "Confirm deletion": {
+    "id": 6102,
+    "ru": "Подтвердите удаление"
+  },
+  "Consecutively numbered volumes will be combined into “%@”.": {
+    "ru": "Тома с последовательными номерами будут объединены в файл «%@»."
+  },
+  "Contents…": {
+    "id": 960
+  },
+  "Context menu items:": {
+    "id": 2303
+  },
+  "Continue": {
+    "id": 411
+  },
+  "Copy": {
+    "id": 7203
+  },
+  "Copy Link": {
+    "id": 1095
+  },
+  "Copy To…": {
+    "id": 546
+  },
+  "Copy to": {
+    "id": 6002,
+    "ru": "Копировать в"
+  },
+  "Copy to:": {
+    "id": 6002
+  },
+  "Copying…": {
+    "id": 6004
+  },
+  "Could not save “%@”.": {
+    "ru": "Не удалось сохранить «%@»."
+  },
+  "Could not start 7zz.": {
+    "ru": "Ошибка запуска 7zz."
+  },
+  "Could not start 7zz. ": {
+    "ru": "Ошибка запуска 7zz. "
+  },
+  "Create": {
+    "ru": "Создать"
+  },
+  "Create File": {
+    "id": 6301
+  },
+  "Create Folder": {
+    "id": 6300
+  },
+  "Create Link": {
+    "id": 7700,
+    "ru": "Создать ссылку"
+  },
+  "Create Link…": {
+    "ru": "Создать ссылку…"
+  },
+  "Create SFX archive": {
+    "id": 4012
+  },
+  "Created": {
+    "id": 1010
+  },
+  "Creator Application": {
+    "id": 1051
+  },
+  "Current": {
+    "id": 7606
+  },
+  "Dark": {
+    "ru": "Тёмная"
+  },
+  "Data error": {
+    "id": 3722
+  },
+  "Data error in '{0}'. File is broken.": {
+    "id": 3701
+  },
+  "Data error in encrypted file '{0}'. Wrong password?": {
+    "id": 3703
+  },
+  "Decompressing": {
+    "id": 7603
+  },
+  "Delete": {
+    "id": 7205
+  },
+  "Delete Temporary Files…": {
+    "id": 910
+  },
+  "Delete files after compression": {
+    "id": 4019
+  },
+  "Deleted": {
+    "id": 1065
+  },
+  "Deleting": {
+    "id": 3326
+  },
+  "Deleting…": {
+    "id": 6106
+  },
+  "Deselect": {
+    "id": 6403
+  },
+  "Deselect All": {
+    "id": 601
+  },
+  "Deselect by Type": {
+    "id": 606
+  },
+  "Deselect…": {
+    "id": 604
+  },
+  "Destination folder already contains processed file.": {
+    "id": 3501
+  },
+  "Details": {
+    "id": 703
+  },
+  "Diagnostic messages": {
+    "id": 6602
+  },
+  "Dictionary": {
+    "id": 1018
+  },
+  "Dictionary size:": {
+    "id": 4006
+  },
+  "Diff": {
+    "id": 554
+  },
+  "Diff:": {
+    "id": 2105
+  },
+  "Directory Junction": {
+    "id": 7714
+  },
+  "Directory Symbolic Link": {
+    "id": 7713
+  },
+  "Do not change source files last access time": {
+    "id": 4086
+  },
+  "Do not split": {
+    "ru": "Не разбивать"
+  },
+  "Documents": {
+    "id": 7102
+  },
+  "Edit": {
+    "id": 501
+  },
+  "Edit File": {
+    "en": "Edit",
+    "id": 544
+  },
+  "Editor": {
+    "id": 2104,
+    "ru": "Редактор"
+  },
+  "Editor:": {
+    "id": 2104
+  },
+  "Elapsed time:": {
+    "id": 3900
+  },
+  "Eliminate duplication of root folder": {
+    "id": 3430
+  },
+  "Embedded Stub Size": {
+    "id": 1088
+  },
+  "Empty": {
+    "ru": "Пусто"
+  },
+  "Encrypt file names": {
+    "id": 4016
+  },
+  "Encrypted": {
+    "id": 1015
+  },
+  "Encryption": {
+    "id": 4014
+  },
+  "Encryption method:": {
+    "id": 4015
+  },
+  "Enter a positive size in bytes or use the suffix K, M, G or T.": {
+    "ru": "Введите положительный размер в байтах или с суффиксом K, M, G либо T."
+  },
+  "Enter a volume size, e.g. 100M.": {
+    "ru": "Укажите размер тома, например 100M."
+  },
+  "Enter an absolute folder path and a valid subfolder name.": {
+    "ru": "Укажите полный путь к папке и допустимое имя подпапки."
+  },
+  "Enter an absolute path for the archive.": {
+    "ru": "Укажите полный путь к архиву."
+  },
+  "Enter method options without -m, e.g. fb=64.": {
+    "ru": "Укажите параметры метода без префикса -m, например fb=64."
+  },
+  "Enter password": {
+    "id": 3800
+  },
+  "Enter password.": {
+    "id": 3801,
+    "ru": "Введите пароль."
+  },
+  "Enter password:": {
+    "id": 3801
+  },
+  "Error": {
+    "id": 1055
+  },
+  "Error Creating File": {
+    "id": 6307
+  },
+  "Error Creating Folder": {
+    "id": 6306
+  },
+  "Error Deleting File or Folder": {
+    "id": 6107
+  },
+  "Error Renaming File or Folder": {
+    "id": 6009
+  },
+  "Error Type": {
+    "id": 1069
+  },
+  "Errors": {
+    "id": 1071
+  },
+  "Errors:": {
+    "id": 3906
+  },
+  "Estimate for the selected method without extra parameters": {
+    "ru": "Оценка для выбранного метода без дополнительных параметров"
+  },
+  "Exit": {
+    "id": 557
+  },
+  "Export…": {
+    "ru": "Экспорт…"
+  },
+  "Extended Attributes": {
+    "ru": "Расширенные атрибуты"
+  },
+  "Extended Attributes…": {
+    "ru": "Расширенные атрибуты…"
+  },
+  "Extension": {
+    "id": 1005
+  },
+  "Extract": {
+    "id": 7201
+  },
+  "Extract Here": {
+    "id": 2326
+  },
+  "Extract files…": {
+    "id": 2323
+  },
+  "Extract to": {
+    "id": 3401,
+    "ru": "Распаковать в"
+  },
+  "Extract to {0}": {
+    "id": 2327
+  },
+  "Extract to:": {
+    "id": 3401
+  },
+  "Extracting": {
+    "id": 3300
+  },
+  "Fast": {
+    "id": 4052
+  },
+  "Fastest": {
+    "id": 4051
+  },
+  "Favorites": {
+    "id": 503
+  },
+  "File": {
+    "id": 500
+  },
+  "File '{0}' was modified.\nDo you want to update it in the archive?": {
+    "id": 3009
+  },
+  "File Name:": {
+    "id": 6303
+  },
+  "File Symbolic Link": {
+    "id": 7712
+  },
+  "File System": {
+    "id": 1024
+  },
+  "File list": {
+    "id": 703,
+    "ru": "Список файлов"
+  },
+  "File too large.": {
+    "ru": "Слишком большой файл."
+  },
+  "File {0} is already exist": {
+    "id": 3008
+  },
+  "File “%@” already exists.": {
+    "id": 3008,
+    "ru": "Файл «%@» уже существует."
+  },
+  "Files": {
+    "id": 1032
+  },
+  "Files are identical.": {
+    "ru": "Файлы идентичны."
+  },
+  "Files can be added at the archive root only.": {
+    "ru": "Добавление доступно в корне архива."
+  },
+  "Files:": {
+    "id": 1032
+  },
+  "Flat View": {
+    "id": 731
+  },
+  "Folder": {
+    "id": 1006
+  },
+  "Folder name:": {
+    "id": 6302
+  },
+  "Folders": {
+    "id": 1031
+  },
+  "Folders History": {
+    "id": 6601
+  },
+  "Folders History…": {
+    "id": 6601,
+    "ru": "История папок…"
+  },
+  "For Office files": {
+    "id": 3441
+  },
+  "Foreground": {
+    "id": 445
+  },
+  "Free Space": {
+    "id": 1057
+  },
+  "Freshen existing files": {
+    "id": 4062,
+    "ru": "Обновить существующие файлы"
+  },
+  "Full pathnames": {
+    "id": 3411
+  },
+  "Full row select": {
+    "id": 2504
+  },
+  "GB": {
+    "ru": "ГБ"
+  },
+  "Group": {
+    "id": 1026
+  },
+  "Hard Link": {
+    "id": 7711
+  },
+  "Hard link": {
+    "id": 7711
+  },
+  "Header creating": {
+    "id": 3327
+  },
+  "Headers Error": {
+    "id": 3728
+  },
+  "Headers Size": {
+    "id": 1045
+  },
+  "Help": {
+    "id": 505
+  },
+  "Host OS": {
+    "id": 1023
+  },
+  "ID": {
+    "id": 1049
+  },
+  "Icons in context menu": {
+    "id": 2304
+  },
+  "Incorrect password. Try again.": {
+    "id": 3729,
+    "ru": "Неверный пароль. Повторите ввод"
+  },
+  "Incorrect volume size": {
+    "id": 7307
+  },
+  "Info": {
+    "id": 7206
+  },
+  "Integrate 7-Zip to shell context menu": {
+    "id": 2301
+  },
+  "Invert Selection": {
+    "id": 602
+  },
+  "Is Tree": {
+    "id": 1066
+  },
+  "Is not archive": {
+    "id": 3727
+  },
+  "KB": {
+    "ru": "КБ"
+  },
+  "Label": {
+    "id": 1059
+  },
+  "Language": {
+    "id": 2101
+  },
+  "Language:": {
+    "id": 2102
+  },
+  "Large Buttons": {
+    "id": 752
+  },
+  "Large Icons": {
+    "id": 700
+  },
+  "Leave archive": {
+    "ru": "Выйти из архива"
+  },
+  "Light": {
+    "ru": "Светлая"
+  },
+  "Link": {
+    "id": 7700
+  },
+  "Link Type": {
+    "id": 7710
+  },
+  "Link from:": {
+    "id": 7702
+  },
+  "Link to:": {
+    "id": 7703
+  },
+  "Links": {
+    "id": 1037
+  },
+  "List": {
+    "id": 702
+  },
+  "Local Name": {
+    "id": 1060
+  },
+  "MB": {
+    "ru": "МБ"
+  },
+  "Mask": {
+    "id": 6404,
+    "ru": "Маска файлов"
+  },
+  "Mask:": {
+    "id": 6404
+  },
+  "Maximum": {
+    "id": 4054
+  },
+  "Maximum amount of RAM memory usage allowed to unpack archives:": {
+    "id": 7816
+  },
+  "Memory usage for Compressing:": {
+    "id": 4017,
+    "ru": "Объём памяти для упаковки:"
+  },
+  "Memory usage for Decompressing:": {
+    "id": 4018,
+    "ru": "Объём памяти для распаковки:"
+  },
+  "Memory usage request": {
+    "id": 7800
+  },
+  "Memory usage:": {
+    "id": 7601
+  },
+  "Message": {
+    "id": 6603
+  },
+  "Metadata Changed": {
+    "id": 1098
+  },
+  "Method": {
+    "id": 1022
+  },
+  "Mode": {
+    "id": 1053
+  },
+  "Modified": {
+    "id": 1012
+  },
+  "Move": {
+    "id": 7204
+  },
+  "Move To…": {
+    "id": 547
+  },
+  "Move to": {
+    "id": 6003,
+    "ru": "Переместить в"
+  },
+  "Move to Trash": {
+    "ru": "Переместить в Корзину"
+  },
+  "Move to Trash (%@)?": {
+    "ru": "Переместить в Корзину (%@)?"
+  },
+  "Move to:": {
+    "id": 6003
+  },
+  "Moving…": {
+    "id": 6005
+  },
+  "Multivolume": {
+    "id": 1035
+  },
+  "NT Security": {
+    "id": 1062
+  },
+  "Name": {
+    "id": 1004
+  },
+  "Network": {
+    "id": 7101
+  },
+  "New File": {
+    "id": 6305
+  },
+  "New Folder": {
+    "id": 6304
+  },
+  "No": {
+    "id": 407
+  },
+  "No errors": {
+    "id": 3001,
+    "ru": "Ошибок нет"
+  },
+  "No extended attributes.": {
+    "ru": "Нет расширенных атрибутов."
+  },
+  "No pathnames": {
+    "id": 3412
+  },
+  "No pathnames puts all files in one folder. If names match, the new file is renamed by default. Overwrite without prompt replaces existing files.": {
+    "ru": "Режим «Без путей» помещает все файлы в одну папку. По умолчанию при совпадении имён новый файл получает другое имя. Режим «Без подтверждения» заменяет существующие файлы."
+  },
+  "No to All": {
+    "id": 441
+  },
+  "Non-solid": {
+    "id": 4072
+  },
+  "Normal": {
+    "id": 4053
+  },
+  "Number of CPU threads:": {
+    "id": 4009
+  },
+  "OK": {
+    "id": 401
+  },
+  "Offset": {
+    "id": 1036
+  },
+  "Open": {
+    "id": 540
+  },
+  "Open Inside": {
+    "id": 541
+  },
+  "Open Outside": {
+    "id": 542
+  },
+  "Open Root Folder": {
+    "id": 734
+  },
+  "Open archive": {
+    "id": 2322
+  },
+  "Open archive…": {
+    "id": 2322
+  },
+  "Opening…": {
+    "id": 3303
+  },
+  "Operation cancelled.": {
+    "ru": "Операция отменена."
+  },
+  "Operation completed with warnings.": {
+    "id": 1072,
+    "ru": "Операция завершена с предупреждениями."
+  },
+  "Options": {
+    "id": 4011
+  },
+  "Options…": {
+    "id": 900
+  },
+  "Output truncated.": {
+    "ru": "Вывод сокращён."
+  },
+  "Overwrite mode": {
+    "id": 3420,
+    "ru": "Перезапись"
+  },
+  "Overwrite mode:": {
+    "id": 3420
+  },
+  "Overwrite without prompt": {
+    "id": 3422
+  },
+  "Packed Size": {
+    "id": 1008
+  },
+  "Parameters:": {
+    "id": 4010
+  },
+  "Passes:": {
+    "id": 7610
+  },
+  "Password": {
+    "id": 3807
+  },
+  "Password is too long": {
+    "id": 3806
+  },
+  "Password is too long or contains a line break.": {
+    "id": 3806,
+    "ru": "Пароль слишком длинный или содержит перенос строки."
+  },
+  "Passwords do not match": {
+    "id": 3804,
+    "ru": "Пароли не совпадают."
+  },
+  "Path": {
+    "id": 1003
+  },
+  "Path Prefix": {
+    "id": 1030
+  },
+  "Path mode": {
+    "id": 3410,
+    "ru": "Пути к файлам"
+  },
+  "Path mode:": {
+    "id": 3410
+  },
+  "Path not found": {
+    "ru": "Путь не найден"
+  },
+  "Path not found\n": {
+    "ru": "Путь не найден\n"
+  },
+  "Pause": {
+    "id": 446
+  },
+  "Paused": {
+    "id": 447
+  },
+  "Physical Size": {
+    "id": 1044
+  },
+  "Position": {
+    "id": 1029
+  },
+  "Processed:": {
+    "id": 3904
+  },
+  "Propagate Zone.Id stream:": {
+    "id": 3440
+  },
+  "Properties": {
+    "id": 6600
+  },
+  "Provider": {
+    "id": 1061
+  },
+  "RAM size": {
+    "id": 7815
+  },
+  "Rating": {
+    "id": 7604
+  },
+  "Rating / Usage": {
+    "id": 7609
+  },
+  "Read-only": {
+    "id": 1093,
+    "ru": "Только чтение"
+  },
+  "Reenter password:": {
+    "id": 3802
+  },
+  "Refresh": {
+    "id": 737
+  },
+  "Relative pathnames": {
+    "id": 3414
+  },
+  "Remaining time:": {
+    "id": 3901
+  },
+  "Remove from archive": {
+    "ru": "Удалить из архива"
+  },
+  "Remove from the archive (%@)?": {
+    "ru": "Удалить из архива (%@)?"
+  },
+  "Removing": {
+    "id": 3305
+  },
+  "Rename": {
+    "id": 545
+  },
+  "Renaming…": {
+    "id": 6006
+  },
+  "Repacking": {
+    "id": 3324
+  },
+  "Repeat selected action for current operation": {
+    "id": 7802
+  },
+  "Replace files?": {
+    "id": 3500,
+    "ru": "Заменить файлы?"
+  },
+  "Replace file…": {
+    "ru": "Заменить файл…"
+  },
+  "Replicating": {
+    "id": 3323
+  },
+  "Restart": {
+    "id": 443
+  },
+  "Restore file security": {
+    "id": 3431
+  },
+  "Resulting": {
+    "id": 7607
+  },
+  "Save": {
+    "ru": "Сохранить"
+  },
+  "Save changes?": {
+    "ru": "Сохранить изменения?"
+  },
+  "Scanning…": {
+    "id": 3304
+  },
+  "Sector Size": {
+    "id": 1052
+  },
+  "Select": {
+    "id": 6402
+  },
+  "Select All": {
+    "id": 600
+  },
+  "Select a file": {
+    "id": 3014,
+    "ru": "Выберите файл"
+  },
+  "Select a regular file.": {
+    "id": 3014,
+    "ru": "Выберите обычный файл."
+  },
+  "Select a second file": {
+    "ru": "Выберите второй файл"
+  },
+  "Select an archive.": {
+    "id": 2322,
+    "ru": "Выберите архив."
+  },
+  "Select by Type": {
+    "id": 605
+  },
+  "Select destination folder.": {
+    "id": 6007,
+    "ru": "Укажите полный путь к папке."
+  },
+  "Select files": {
+    "id": 3015,
+    "ru": "Выберите файлы"
+  },
+  "Select one regular file for this archive format.": {
+    "ru": "Для этого формата архива выберите один обычный файл."
+  },
+  "Select only first part of split file": {
+    "id": 7403
+  },
+  "Select the original Windows 7-Zip module (7z.sfx).": {
+    "ru": "Выберите оригинальный модуль для Windows (7z.sfx)."
+  },
+  "Select…": {
+    "id": 603
+  },
+  "Set archive time to latest file time": {
+    "id": 4085,
+    "ru": "Установить время архива по новейшему файлу"
+  },
+  "Settings": {
+    "id": 2500
+  },
+  "Short Comment": {
+    "id": 1082
+  },
+  "Short Name": {
+    "id": 1050
+  },
+  "Show \"..\" item": {
+    "id": 2501
+  },
+  "Show Buttons Text": {
+    "id": 753
+  },
+  "Show grid lines": {
+    "id": 2505
+  },
+  "Show hidden files": {
+    "ru": "Показывать скрытые файлы"
+  },
+  "Show in Finder": {
+    "ru": "Показать в Finder"
+  },
+  "Show password": {
+    "id": 3803
+  },
+  "Show real file icons": {
+    "id": 2502
+  },
+  "Show system menu": {
+    "id": 2503
+  },
+  "Single-click to open an item": {
+    "id": 2506
+  },
+  "Size": {
+    "id": 1007
+  },
+  "Skip archive unpacking": {
+    "id": 7821
+  },
+  "Skip existing files": {
+    "id": 3423
+  },
+  "Skipping": {
+    "id": 3325
+  },
+  "Small Icons": {
+    "id": 701
+  },
+  "Solid": {
+    "id": 4073
+  },
+  "Solid block size:": {
+    "id": 4008
+  },
+  "Specified volume size: {0} bytes.\nAre you sure you want to split archive into such volumes?": {
+    "id": 7308
+  },
+  "Specified:": {
+    "id": 2404
+  },
+  "Specify a location for extracted files.": {
+    "id": 3402
+  },
+  "Specify a location for temporary archive files.": {
+    "id": 2406
+  },
+  "Speed:": {
+    "id": 3903
+  },
+  "Split After": {
+    "id": 1017
+  },
+  "Split Before": {
+    "id": 1016
+  },
+  "Split File": {
+    "id": 7300
+  },
+  "Split File ": {
+    "id": 7300,
+    "ru": "Разбить файл • "
+  },
+  "Split file…": {
+    "id": 549
+  },
+  "Split to": {
+    "id": 7301,
+    "ru": "Разбить в папку"
+  },
+  "Split to volumes, bytes": {
+    "id": 7302,
+    "ru": "Разбить на тома размером (в байтах)"
+  },
+  "Split to volumes, bytes:": {
+    "id": 7302
+  },
+  "Split to:": {
+    "id": 7301
+  },
+  "Splitting…": {
+    "id": 7303
+  },
+  "Standard Toolbar": {
+    "id": 751
+  },
+  "Stop": {
+    "id": 442
+  },
+  "Store": {
+    "id": 4050
+  },
+  "Store alternate data streams": {
+    "id": 4042
+  },
+  "Store creation time": {
+    "id": 4083
+  },
+  "Store file security": {
+    "id": 4043
+  },
+  "Store hard links": {
+    "id": 4041,
+    "ru": "Сохранять жёсткие ссылки"
+  },
+  "Store last access time": {
+    "id": 4084
+  },
+  "Store modification time": {
+    "id": 4082
+  },
+  "Store symbolic links": {
+    "id": 4040
+  },
+  "Streams": {
+    "id": 1074
+  },
+  "SubType": {
+    "id": 1081
+  },
+  "Subfolder": {
+    "ru": "Подпапка"
+  },
+  "Symbolic Link": {
+    "id": 1054
+  },
+  "Symbolic link": {
+    "id": 1054
+  },
+  "Synchronization may delete archive entries.": {
+    "ru": "Синхронизация может удалить записи из архива."
+  },
+  "Synchronize files": {
+    "id": 4063
+  },
+  "System": {
+    "id": 2200
+  },
+  "System default": {
+    "id": 2200,
+    "ru": "Системная"
+  },
+  "System temp folder": {
+    "id": 2402
+  },
+  "Tail Size": {
+    "id": 1087
+  },
+  "Temporary files": {
+    "ru": "Временные файлы"
+  },
+  "Test": {
+    "id": 7202
+  },
+  "Test archive": {
+    "id": 2325,
+    "ru": "Тестировать архив"
+  },
+  "Testing": {
+    "id": 3302
+  },
+  "The archive cannot replace one of its input files.": {
+    "ru": "Архив не может заменять исходные файлы."
+  },
+  "The archive is open with offset": {
+    "id": 3019
+  },
+  "The file is open as {0} archive": {
+    "id": 3018
+  },
+  "The file looks like a virus (the file name contains long spaces in name).": {
+    "id": 3012
+  },
+  "The nested archive has changed. Update the original archive?": {
+    "ru": "Вложенный архив изменён. Обновить исходный архив?"
+  },
+  "The operation cannot be called from a folder that has a long path.": {
+    "id": 3013
+  },
+  "The operation is not supported for this folder.": {
+    "id": 6008
+  },
+  "The operation requires big amount of memory (RAM).": {
+    "id": 7811
+  },
+  "The operation was blocked by 7-Zip.": {
+    "id": 7810
+  },
+  "The system cannot allocate the required amount of memory": {
+    "id": 3000
+  },
+  "The system cannot move a file with long path to the Recycle Bin": {
+    "id": 6108
+  },
+  "Theme": {
+    "ru": "Тема"
+  },
+  "There are no errors": {
+    "id": 3001
+  },
+  "There are some data after the end of the payload data": {
+    "id": 3726
+  },
+  "This format does not support encryption. Choose 7z or zip or remove the password.": {
+    "ru": "Этот формат не поддерживает шифрование. Выберите 7z или zip либо удалите пароль."
+  },
+  "Time": {
+    "id": 4080
+  },
+  "Time:": {
+    "id": 4080,
+    "ru": "Время:"
+  },
+  "Timestamp precision:": {
+    "id": 4081
+  },
+  "Too many items": {
+    "id": 3016
+  },
+  "Toolbars": {
+    "id": 733
+  },
+  "Tools": {
+    "id": 504
+  },
+  "Total Physical Size": {
+    "id": 1079
+  },
+  "Total Rating": {
+    "id": 7605
+  },
+  "Total Size": {
+    "id": 1056
+  },
+  "Total size:": {
+    "id": 3902
+  },
+  "Type": {
+    "id": 1020
+  },
+  "Ultra": {
+    "id": 4055
+  },
+  "Unable to update archive": {
+    "id": 3004,
+    "ru": "Невозможно обновить архив"
+  },
+  "Unavailable data": {
+    "id": 3724
+  },
+  "Unavailable start of archive": {
+    "id": 3763
+  },
+  "Unconfirmed start of archive": {
+    "id": 3764
+  },
+  "Unexpected end of data": {
+    "id": 3725,
+    "ru": "Неожиданный конец файла."
+  },
+  "Unofficial macOS port": {
+    "ru": "Неофициальный порт для macOS"
+  },
+  "Unpack Size": {
+    "id": 1078
+  },
+  "Unsorted": {
+    "id": 730
+  },
+  "Unsupported archive type": {
+    "id": 3007
+  },
+  "Unsupported compression method": {
+    "id": 3721
+  },
+  "Unsupported compression method for '{0}'.": {
+    "id": 3700
+  },
+  "Unsupported feature": {
+    "id": 3768
+  },
+  "Up One Level": {
+    "id": 735
+  },
+  "Update and add files": {
+    "id": 4061
+  },
+  "Update archive?": {
+    "ru": "Обновить архив?"
+  },
+  "Update mode:": {
+    "id": 4002
+  },
+  "Update operations are not supported for this archive.": {
+    "id": 3004
+  },
+  "Updating": {
+    "id": 3321
+  },
+  "Use for removable drives only": {
+    "id": 2405
+  },
+  "Use large memory pages": {
+    "id": 2508
+  },
+  "Use only English letters, numbers and special characters (!, #, $, …) for password": {
+    "id": 3805
+  },
+  "User": {
+    "id": 1025
+  },
+  "Version": {
+    "id": 1033
+  },
+  "View": {
+    "id": 502
+  },
+  "View File": {
+    "en": "View",
+    "id": 543
+  },
+  "View mode": {
+    "id": 502,
+    "ru": "Режим просмотра"
+  },
+  "Virtual Address": {
+    "id": 1048
+  },
+  "Virtual Size": {
+    "id": 1077
+  },
+  "Volume": {
+    "id": 1034
+  },
+  "Volume %@ is missing.": {
+    "ru": "Отсутствует том № %@."
+  },
+  "Volume Index": {
+    "id": 1080
+  },
+  "Volume size changed.": {
+    "ru": "Размер тома изменился."
+  },
+  "Volume size must be smaller than size of original file": {
+    "id": 7306,
+    "ru": "Размер тома должен быть меньше размера файла."
+  },
+  "Volumes": {
+    "id": 1039
+  },
+  "Warning": {
+    "id": 1073
+  },
+  "Warnings": {
+    "id": 1072
+  },
+  "Word size:": {
+    "id": 4007
+  },
+  "Working folder": {
+    "id": 2401
+  },
+  "Would you like to replace the existing file": {
+    "id": 3502
+  },
+  "Wrong password": {
+    "id": 3729,
+    "ru": "Неверный пароль?"
+  },
+  "Wrong password or damaged archive.": {
+    "id": 3729,
+    "ru": "Неверный пароль или повреждённый архив."
+  },
+  "Wrong password?": {
+    "id": 3710
+  },
+  "Yes": {
+    "id": 406
+  },
+  "Yes to All": {
+    "id": 440
+  },
+  "You must select one file": {
+    "id": 3014
+  },
+  "You must select one or more files": {
+    "id": 3015
+  },
+  "ZIP passwords must have at most 99 printable ASCII characters. For other passwords, select 7z.": {
+    "ru": "ZIP: используйте до 99 печатных символов ASCII. Для других паролей выберите 7z."
+  },
+  "allowed memory usage limit": {
+    "id": 7813
+  },
+  "e.g. 100M": {
+    "ru": "Например, 100M"
+  },
+  "e.g. mc=32": {
+    "ru": "Например, mc=32"
+  },
+  "iNode": {
+    "id": 1091
+  },
+  "memory usage limit set by 7-Zip": {
+    "id": 7814
+  },
+  "ns": {
+    "id": 4091
+  },
+  "required memory usage size": {
+    "id": 7812
+  },
+  "sec": {
+    "id": 4090
+  },
+  "with this one?": {
+    "id": 3503
+  },
+  "{0} bytes": {
+    "id": 3504
+  },
+  "{0} object(s) selected": {
+    "id": 3002
+  }
+}

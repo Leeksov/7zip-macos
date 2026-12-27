@@ -1,0 +1,396 @@
+import SwiftUI
+
+/// Only presentation settings are shared with the extension. Finder file paths,
+/// passwords and selections must never enter distributed notifications.
+struct FinderPreferences: Equatable, Codable {
+  static let storage = "FinderMenu.v1"
+  static let signal = Notification.Name("local.sevenzip.filemanager.finder.presentation")
+  static let query = Notification.Name("local.sevenzip.filemanager.finder.requestPresentation")
+  var cascade = true
+  var icons = true
+  var deduplicate = true
+  var disabled: Set<String> = ["crc-root"]
+  var language = "en"
+
+  init() {
+    if let data = UserDefaults.standard.data(forKey: Self.storage),
+      let stored = try? JSONDecoder().decode(Self.self, from: data)
+    {
+      self = stored
+    }
+    language = Languages.code
+  }
+
+  func save() {
+    var copy = self
+    copy.language = Languages.code
+    guard let data = try? JSONEncoder().encode(copy) else { return }
+    UserDefaults.standard.set(data, forKey: Self.storage)
+    copy.broadcast()
+  }
+
+  func broadcast() {
+    guard let data = try? JSONEncoder().encode(self),
+      let payload = String(data: data, encoding: .utf8)
+    else { return }
+    DistributedNotificationCenter.default().postNotificationName(
+      Self.signal, object: payload, userInfo: nil, deliverImmediately: true)
+  }
+}
+
+struct FinderRequest: Identifiable {
+  let id = UUID()
+  let action: String
+  let paths: [String]
+
+  static let algorithms = [
+    "CRC32", "CRC64", "XXH64", "MD5", "SHA1", "SHA256", "SHA384", "SHA512", "SHA3-256", "BLAKE2sp",
+  ]
+  static let forcedTypes = [
+    "as-all": "*", "as-parser": "#", "as-exe": "#:e", "as-7z": "7z", "as-zip": "zip",
+    "as-cab": "cab", "as-rar": "rar",
+  ]
+  static let basic: Set<String> = [
+    "mail", "mail-7z", "mail-zip",
+    "open", "extract", "here", "folder", "test", "add", "7z", "zip", "hash", "sha256-file",
+    "checksum-test",
+  ]
+  var algorithm: String? {
+    if action == "hash" { return "*" }
+    return Self.algorithms.first { action == "hash-" + $0.lowercased() }
+  }
+  static func decode(_ input: URL) -> FinderRequest? {
+    guard input.scheme == "sevenzip-local", let action = input.host, input.port == nil,
+      input.user == nil, input.password == nil, input.path.isEmpty, input.fragment == nil,
+      let query = URLComponents(url: input, resolvingAgainstBaseURL: false)?.queryItems,
+      !query.isEmpty, query.allSatisfy({ $0.name == "path" && $0.value != nil })
+    else { return nil }
+    let paths = query.compactMap(\.value)
+    let request = FinderRequest(action: action, paths: paths)
+    guard basic.contains(action) || request.algorithm != nil || forcedTypes[action] != nil,
+      (action != "open" && forcedTypes[action] == nil) || paths.count == 1,
+      paths.allSatisfy({ $0.hasPrefix("/") && !$0.utf8.contains(0) && fm.fileExists(atPath: $0) })
+    else { return nil }
+    return request
+  }
+}
+
+final class FinderServices: NSObject, NSApplicationDelegate, ObservableObject {
+  @Published var request: FinderRequest?
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    NSApp.servicesProvider = self
+    DistributedNotificationCenter.default().addObserver(
+      self, selector: #selector(reply(_:)), name: FinderPreferences.query, object: nil)
+    FinderPreferences().broadcast()
+  }
+  @objc private func reply(_ notification: Notification) {
+    FinderPreferences().broadcast()
+  }
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+  @objc func sevenZip(
+    _ pasteboard: NSPasteboard, userData: String,
+    error: AutoreleasingUnsafeMutablePointer<NSString?>
+  ) {
+    let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+    var files =
+      (pasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL])?.map(\.path)
+      ?? []
+    if files.isEmpty {
+      files =
+        pasteboard.propertyList(forType: NSPasteboard.PasteboardType("NSFilenamesPboardType"))
+        as? [String] ?? []
+    }
+    guard !files.isEmpty else {
+      error.pointee = tr("Select files") as NSString
+      return
+    }
+    request = FinderRequest(action: userData, paths: files)
+    NSApp.activate(ignoringOtherApps: true)
+    NSApp.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
+  }
+}
+
+extension Panel {
+  func receivedURL(_ input: URL) {
+    guard sheet == nil, !busy else { return }
+    if input.isFileURL {
+      navigate(input.path)
+      return
+    }
+    guard let request = FinderRequest.decode(input), !busy, sheet == nil else { return }
+    // A URL may come from outside Finder. Confirm before performing any write.
+    let action = request.action
+    if ["here", "folder", "7z", "zip", "sha256-file", "mail", "mail-7z", "mail-zip"].contains(
+      action)
+    {
+      let command: String
+      switch action {
+      case "here", "folder": command = tr("Extract")
+      case "mail", "mail-7z", "mail-zip": command = tr("Compress and email…")
+      case "sha256-file": command = "SHA-256 → .sha256"
+      default: command = tr("Add to archive…") + " (" + action + ")"
+      }
+      let extra = request.paths.count > 5 ? "\n… (\(request.paths.count))" : ""
+      guard
+        ask(command + "\n" + request.paths.prefix(5).joined(separator: "\n") + extra, confirm: true)
+          != nil
+      else { return }
+    }
+    handle(request)
+  }
+
+  func createChecksums(_ paths: [String]) {
+    guard let first = paths.first, paths.allSatisfy({ parent($0) == parent(first) }) else {
+      message(tr("Select files"))
+      return
+    }
+    let folder = parent(first)
+    let stem = paths.count == 1 ? url(first).lastPathComponent : url(folder).lastPathComponent
+    let dest = child(folder, stem + ".sha256")
+    guard !fm.fileExists(atPath: dest) else {
+      show(CocoaError(.fileWriteFileExists).localizedDescription + "\n" + dest)
+      return
+    }
+    run(
+      ["a", "-thash", "-scrcSHA256", "-spd", "--", dest] + paths.map { url($0).lastPathComponent },
+      cwd: folder
+    ) {
+      [self] _, _ in changed()
+    }
+  }
+
+  func verifyChecksums(_ paths: ArraySlice<String>, _ results: String = "") {
+    guard let file = paths.first else {
+      show(tr("No errors") + "\n" + results)
+      return
+    }
+    run(["t", "-thash", "-spd", "--", file], cwd: parent(file)) { [self] out, _ in
+      verifyChecksums(paths.dropFirst(), results + out)
+    }
+  }
+
+  func extractHere(_ paths: ArraySlice<String>) {
+    guard let first = paths.first else {
+      changed()
+      return
+    }
+    run(["x", "-aou", "-spd", "-bsp1", "-o" + parent(first), "--", first]) { [self] _, _ in
+      extractHere(paths.dropFirst())
+    }
+  }
+  func prepareMail(_ paths: [String], format: String) {
+    guard !paths.isEmpty else { return }
+    let scratch = fm.temporaryDirectory.appendingPathComponent(
+      "7-Zip-" + UUID().uuidString, isDirectory: true)
+    do {
+      try fm.createDirectory(
+        at: scratch, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    } catch {
+      show(error.localizedDescription)
+      return
+    }
+    tempPaths.append(scratch.path)
+    incoming = paths
+    let stem =
+      paths.count == 1 ? url(paths[0]).lastPathComponent : url(parent(paths[0])).lastPathComponent
+    let ext = format == "mail-zip" ? "zip" : "7z"
+    mailTarget = scratch.appendingPathComponent(stem + "." + ext).path
+    if format == "mail" {
+      sheet = .mail
+    } else {
+      compressForEmail(mailTarget, ["-t" + ext, "-mx=5"], "")
+    }
+  }
+
+  /// Create a new attachment only. Updating an existing archive could include
+  /// unrelated files in the draft. No recipient is supplied and no mail is sent.
+  func compressForEmail(_ path: String, _ switches: [String], _ pw: String) {
+    sheet = nil
+    guard let first = incoming.first else { return }
+    let base = parent(first)
+    let relative = incoming.map { parent($0) == base ? "./" + url($0).lastPathComponent : $0 }
+    let destination = url(path)
+    let split = switches.contains { $0.hasPrefix("-v") }
+    func volumes() -> [URL] {
+      let dir = destination.deletingLastPathComponent()
+      let prefix = destination.lastPathComponent + "."
+      return ((try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter
+      {
+        let name = $0.lastPathComponent
+        return name.hasPrefix(prefix) && name.count >= prefix.count + 3
+          && name.dropFirst(prefix.count).allSatisfy(\.isNumber)
+      }.sorted {
+        $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
+      }
+    }
+    guard !fm.fileExists(atPath: path), !split || volumes().isEmpty else {
+      show(CocoaError(.fileWriteFileExists).localizedDescription + "\n" + path)
+      return
+    }
+    // A temporary attachment must never become the only copy of the input.
+    if switches.contains("-sdel") && parent(path) == parent(mailTarget) {
+      show(
+        tr("Delete files after compression") + " — "
+          + tr("The operation is not supported for this folder."))
+      return
+    }
+    run(["a", "-bsp1", "-spd"] + switches + ["--", path] + relative, pw, cwd: base) { [self] _, _ in
+      let attachments = split ? volumes() : [destination]
+      guard !attachments.isEmpty, attachments.allSatisfy({ fm.fileExists(atPath: $0.path) }) else {
+        show(CocoaError(.fileReadNoSuchFile).localizedDescription)
+        return
+      }
+      #if FINDER_MENU_TESTS
+        report = attachments.map(\.path).joined(separator: "\n")
+      #else
+        guard let service = NSSharingService(named: .composeEmail),
+          service.canPerform(withItems: attachments)
+        else {
+          show(
+            tr("Compress and email…") + "\n" + CocoaError(.featureUnsupported).localizedDescription
+              + "\n" + path)
+          return
+        }
+        service.perform(withItems: attachments)
+      #endif
+    }
+  }
+
+  func quickAdd(_ paths: [String], _ format: String) {
+    guard let first = paths.first else { return }
+    let stem =
+      paths.count == 1 ? url(first).lastPathComponent : url(parent(first)).lastPathComponent
+    let path = child(parent(first), stem + "." + format)
+    if fm.fileExists(atPath: path) && ask(tr("Update archive?") + "\n" + path, confirm: true) == nil
+    {
+      return
+    }
+    incoming = paths
+    compress(path, ["-t" + format, "-mx=5"], "")
+  }
+  func unpackFolders(_ paths: ArraySlice<String>) {
+    guard let path = paths.first else {
+      refresh()
+      return
+    }
+    let target = url(path).deletingPathExtension().path
+    let dest = target == path ? path + "~" : target
+    let switches = FinderPreferences().deduplicate ? ["-spe"] : []
+    run(["x", "-aou"] + switches + ["-spd", "-bsp1", "-o" + dest, "--", path]) { [self] _, _ in
+      unpackFolders(paths.dropFirst())
+    }
+  }
+  func handle(_ action: FinderRequest) {
+    guard !busy, sheet == nil, let first = action.paths.first else {
+      NSSound.beep()
+      return
+    }
+    if let type = FinderRequest.forcedTypes[action.action] {
+      load(first, type: type)
+      return
+    }
+    if action.action == "open" {
+      navigate(first)
+      return
+    }
+    if let method = action.algorithm {
+      run(["h", "-scrc" + method, "-spd", "--"] + action.paths, cwd: parent(first)) {
+        [self] out, _ in show(out)
+      }
+      return
+    }
+    if action.action == "checksum-test" {
+      verifyChecksums(action.paths[...])
+      return
+    }
+    flat = false
+    navigate(parent(first), synchronous: true)
+    guard directory == parent(first), !inside else { return }
+    selection = Set(action.paths)
+    switch action.action {
+    case "mail", "mail-7z", "mail-zip":
+      prepareMail(action.paths, format: action.action)
+      return
+    case "add":
+      add(action.paths)
+      return
+    case "zip", "7z":
+      quickAdd(action.paths, action.action)
+      return
+    case "folder":
+      unpackFolders(action.paths[...])
+      return
+    case "sha256-file":
+      createChecksums(action.paths)
+      return
+    case "here":
+      extractHere(action.paths[...])
+      return
+    default: break
+    }
+    // Finder searches can return files from multiple folders, including hidden files.
+    // Keep an explicit selection rather than silently dropping files outside this directory.
+    let known = Set(rows.map(\.id))
+    let extra = Set(action.paths).subtracting(known).sorted().map { path -> Entry in
+      let name = parent(path) == directory ? url(path).lastPathComponent : path
+      let length = (try? url(path).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+      return Entry(
+        id: path, name: name, folder: false, size: Int64(length), packed: -1, modified: "",
+        attributes: "", crc: "")
+    }
+    if !extra.isEmpty { rows.append(contentsOf: extra) }
+    switch action.action {
+    case "extract": sheet = .extract
+    case "test": test()
+    default: break
+    }
+  }
+}
+
+struct ArchiveMenu: View {
+  @ObservedObject var p: Panel
+  var body: some View {
+    Menu("7-Zip") {
+      if let e = p.selected.first, !p.inside {
+        Button(tr("Open archive")) { p.open(e, force: true) }
+      }
+      Button(tr("Add to archive…")) { p.add() }
+      if !p.inside && !p.selection.isEmpty {
+        ForEach(["7z", "zip"], id: \.self) { format in
+          Button(
+            tr("Add") + " «"
+              + (p.selection.count == 1
+                ? url(p.source).lastPathComponent : url(p.directory).lastPathComponent) + "."
+              + format + "»"
+          ) { p.quickAdd(p.selected.map(\.id), format) }
+        }
+        Button(tr("Extract") + " → */") { p.unpackFolders(p.selected.map(\.id)[...]) }
+      }
+      Button(tr("Extract") + "…") { p.sheet = .extract }.disabled(p.source.isEmpty)
+      Button(tr("Extract Here")) { p.extract(p.directory, ["x", "-aou"], "") }.disabled(
+        p.source.isEmpty)
+      Button(tr("Test archive")) { p.test() }.disabled(p.source.isEmpty)
+      if !p.inside && !p.selection.isEmpty {
+        Menu("CRC SHA") {
+          ForEach(FinderRequest.algorithms + ["*"], id: \.self) { method in
+            Button(method) {
+              p.run(["h", "-scrc" + method, "-spd", "--"] + p.selected.map(\.id)) { out, _ in
+                p.show(out)
+              }
+            }
+          }
+          Divider()
+          Button("SHA-256 → .sha256") { p.createChecksums(p.selected.map(\.id)) }
+          Button(tr("Calculate checksum") + " · " + tr("Test")) {
+            p.verifyChecksums(p.selected.map(\.id)[...])
+          }
+        }
+      }
+      if p.inside {
+        Button(tr("Replace file…")) { p.replaceFile() }.disabled(
+          p.selection.count != 1 || p.selected.first?.folder == true)
+      }
+    }
+  }
+}
