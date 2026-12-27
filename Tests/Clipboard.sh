@@ -14,7 +14,7 @@ trap 'rm -rf "$scratch"' EXIT
 cp "$engine" "$scratch/7zz"
 target="$(uname -m)-apple-macos14.0"
 xcrun clang++ -target "$target" -std=c++17 -c Mac/Engine.cpp -o "$scratch/engine.o"
-sources=(Mac/ArchiveNaming.swift Mac/Clipboard.swift Mac/ArchivePromise.swift Mac/Preferences.swift Mac/Engine.swift Mac/Lang.swift Mac/Panel.swift Mac/Prompts.swift Mac/MemoryRequest.swift Mac/ArchiveEdit.swift Mac/Formats.swift Mac/Finder.swift)
+sources=(Mac/ArchiveNaming.swift Mac/Clipboard.swift Mac/ArchivePromise.swift Mac/Preferences.swift Mac/Engine.swift Mac/Lang.swift Mac/TreeTransfer.swift Mac/SplitSFX.swift Mac/Panel.swift Mac/Prompts.swift Mac/MemoryRequest.swift Mac/ArchiveEdit.swift Mac/Formats.swift Mac/Finder.swift)
 xcrun swiftc -target "$target" -swift-version 5 -parse-as-library \
     -import-objc-header Mac/Engine.h "${sources[@]}" Tests/ClipboardTests.swift \
     "$scratch/engine.o" -lc++ -o "$scratch/clipboard"

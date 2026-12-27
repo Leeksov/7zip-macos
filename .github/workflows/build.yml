@@ -46,6 +46,20 @@ jobs:
           ./Tests/Prompts.sh
           ./Tests/Progress.sh
           ./Tests/Memory.sh
+      - name: Verify bundled Windows SFX and multipart output
+        env:
+          SEVENZIP_REQUIRE_BUNDLED: '1'
+        run: |
+          ./Tests/SFX.sh
+          ./Tests/SplitSFX.sh
+      - name: Verify exact benchmark dictionaries, callbacks and ratings
+        run: |
+          ./Tests/BenchCore.sh
+          ./Tests/Benchmark.sh
+      - name: Check archive edits and folder merges
+        run: |
+          ./Tests/Mutation.sh
+          ./Tests/TreeTransfer.sh
       - name: Verify the signed app and both architectures
         run: |
           codesign --verify --deep --strict ../7-Zip.app

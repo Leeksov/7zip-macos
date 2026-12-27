@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// Text-mode parser retained for standard unmodified 7zz benchmark transcripts.
+/// The graphical dialog consumes the typed callback stream in BenchmarkReport.
 struct BenchmarkResults {
   var current = [String]()
   var average = [String]()
@@ -52,242 +54,511 @@ struct BenchmarkResults {
   }
 }
 
-struct Benchmark: View {
-  @Environment(\.dismiss) private var dismiss
-  @Environment(\.colorScheme) private var mode
-  @State private var power = Benchmark.defaultPower
-  @State private var threads = Benchmark.defaultThreads
-  static let defaultThreads = max(1, ProcessInfo.processInfo.activeProcessorCount & ~1)
-  static let defaultPower: Int = {
-    for power in (18...25).reversed() {
-      if fits(power: power, threads: defaultThreads) { return power }
-    }
-    return 18
-  }()
-  static func fits(power: Int, threads: Int) -> Bool {
-    let estimate = ((1 << power) * 16 + (12 << 20)) * max(1, (threads + 1) / 2)
-    return UInt64(estimate) <= ProcessInfo.processInfo.physicalMemory * 3 / 4
+/// Values are accumulated before rounding, as in CBenchmarkDialog::PrintBenchRes.
+/// One pass contributes one encoding sample and one decoding sample to the total.
+struct BenchmarkSample {
+  var count: UInt64 = 0
+  var bytes: UInt64 = 0
+  var speed: UInt64 = 0
+  var usage: UInt64 = 0
+  var efficiency: UInt64 = 0
+  var rating: UInt64 = 0
+
+  static func + (a: Self, b: Self) -> Self {
+    Self(
+      count: a.count + b.count, bytes: a.bytes + b.bytes,
+      speed: a.speed + b.speed, usage: a.usage + b.usage,
+      efficiency: a.efficiency + b.efficiency, rating: a.rating + b.rating)
   }
-  private let passChoices = [
-    1, 2, 3, 5, 10, 20, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000,
-  ]
-  @State private var passes = 1
-  @State private var running = false
-  @State private var log = ""
-  @State private var engine = Engine()
-  @State private var showingHelp = false
-  @State private var results = BenchmarkResults("")
-  @State private var start = Date()
-  @State private var finish = Date()
-  private let processors = ProcessInfo.processInfo.activeProcessorCount
-  private func stop() {
+
+  private func average(_ x: UInt64) -> UInt64 { x / max(1, count) }
+
+  static func gips(_ value: UInt64) -> String {
+    let mips = (value + 500_000) / 1_000_000
+    return "\(mips / 1000)." + String(format: "%03d", Int(mips % 1000))
+  }
+
+  var percent: String { "\((average(usage) * 100 + 32768) / 65536)%" }
+  var score: String { Self.gips(average(rating)) }
+  var fields: [String] {
+    guard count > 0 else { return Array(repeating: "...", count: 5) }
+    let size = bytes >= 1 << 40 ? "\(bytes >> 30) GB" : "\(bytes >> 20) MB"
+    return [
+      size, "\(average(speed) >> 10) KB/s", percent,
+      Self.gips(average(efficiency)) + " GIPS", score + " GIPS",
+    ]
+  }
+}
+
+struct BenchmarkReport {
+  var initialDictionary = 0
+  var initialThreads = 0
+  var dictionary = 0
+  var threads = 0
+  var required: UInt64 = 0
+  var memory: UInt64 = 0
+  var cpu = ""
+  var features = ""
+  var version = ""
+  var currentEncode = BenchmarkSample()
+  var currentDecode = BenchmarkSample()
+  var encoding = BenchmarkSample()
+  var decoding = BenchmarkSample()
+  var completed: Int { Int(decoding.count) }
+
+  private var previousThreads = 0
+  private var frequencyCount = 0
+  private var frequencies = ""
+  private var history: [String] = []
+  private var pending = ""
+  private var lastEncoding = BenchmarkSample()
+
+  var fits: Bool {
+    required > 0 && required + (1 << 20) <= memory / 16 * 15
+  }
+  var ramLabel: String {
+    func mb(_ bytes: UInt64) -> String { "\((bytes + 1_048_575) >> 20) MB" }
+    return required == 0 ? "..." : mb(required) + " / " + mb(memory)
+  }
+
+  static func line(_ a: BenchmarkSample, _ b: BenchmarkSample) -> String {
+    let both = a + b
+    let padding = String(repeating: " ", count: max(1, 6 - both.percent.count))
+    return "\(a.score)  \(b.score)  \(both.score)" + padding + both.percent
+  }
+
+  func log(finished: Bool) -> String {
+    guard !history.isEmpty else { return frequencies }
+    var rows = history
+    if completed > rows.count { rows.insert("...", at: 5) }
+    if finished { rows += ["---------------------------", Self.line(encoding, decoding)] }
+    let prefix = frequencies.isEmpty ? "" : frequencies + "\n"
+    return prefix + "Compr  Decompr  Total   CPU\n" + rows.joined(separator: "\n")
+  }
+
+  mutating func append(_ chunk: String) {
+    pending.append(chunk)
+    while let end = pending.firstIndex(of: "\n") {
+      let line = String(pending[..<end])
+      pending.removeSubrange(...end)
+      parse(line)
+    }
+  }
+
+  private mutating func parse(_ line: String) {
+    if line.hasPrefix("7-Zip") {
+      version = line.components(separatedBy: " : ").first ?? ""
+      version = version.replacingOccurrences(of: " (z)", with: "")
+    }
+    guard line.hasPrefix("GUI ") else { return }
+    let words = line.split(separator: " ")
+    guard words.count >= 3 else { return }
+    let values = words.dropFirst(2).compactMap { UInt64($0) }
+    switch words[1] {
+    case "DEFAULT" where values.count == 2:
+      initialThreads = Int(values[0])
+      initialDictionary = Int(values[1])
+    case "INFO" where values.count == 4:
+      dictionary = Int(values[0])
+      threads = Int(values[1])
+      required = values[2]
+      memory = values[3]
+    case "CPU": cpu = String(line.dropFirst(8))
+    case "FEATURES": features = String(line.dropFirst(13))
+    case "FREQ" where values.count == 3:
+      let n = Int(values[0])
+      if n != previousThreads {
+        frequencies += (previousThreads == 0 ? "" : "\n") + "\(n)T Frequency (MHz):\n"
+        previousThreads = n
+        frequencyCount = 0
+      }
+      if frequencyCount == (n > 1 ? 3 : 5) {
+        frequencies += "\n"
+        frequencyCount = 0
+      }
+      frequencyCount += 1
+      if n > 1 { frequencies += " \(values[2])%" }
+      frequencies += " \((values[1] + 500_000) / 1_000_000)"
+    case "ENC", "DEC":
+      guard values.count == 7 else { return }
+      let sample = BenchmarkSample(
+        count: 1, bytes: values[2], speed: values[3],
+        usage: values[4], efficiency: values[5], rating: values[6])
+      if words[1] == "ENC" {
+        currentEncode = sample
+        if values[1] == 1 {
+          lastEncoding = sample
+          encoding = encoding + sample
+        }
+      } else {
+        currentDecode = sample
+        if values[1] == 1 {
+          decoding = decoding + sample
+          history.append(Self.line(lastEncoding, sample))
+          // Retain the first five and most recent fifteen, just like the Windows log.
+          if history.count > 20 { history.remove(at: 5) }
+        }
+      }
+    default: break
+    }
+  }
+}
+
+struct BenchmarkSettings: Equatable {
+  static let dictionaries: [Int] = (34...62).map { (2 + ($0 & 1)) << ($0 / 2) }
+  static let counts = [1, 2, 5, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000]
+  static let threadsList =
+    [1] + Array(stride(from: 2, through: max(2, ProcessInfo.processInfo.processorCount * 2), by: 2))
+  var bytes: Int = 32 << 20
+  var threads = max(1, ProcessInfo.processInfo.activeProcessorCount & ~1)
+  var passes = 10
+
+  static func label(_ size: Int) -> String {
+    if size >= 1 << 31 { return "\(size >> 30) GB" }
+    if size >= 1 << 21 { return "\(size >> 20) MB" }
+    return "\(size >> 10) KB"
+  }
+  func args(mode: Int, count: Int) -> [String] {
+    ["b", "-mgui=\(mode)", "-md\(bytes >> 10)k", "-mmt\(threads)", String(count)]
+  }
+}
+
+@MainActor
+final class BenchmarkSession: ObservableObject {
+  @Published var settings = BenchmarkSettings()
+  @Published private(set) var report = BenchmarkReport()
+  @Published private(set) var running = false
+  @Published private(set) var finished = false
+  @Published private(set) var error = ""
+  @Published private(set) var started = Date()
+  @Published private(set) var elapsed: TimeInterval = 0
+  private let engine = Engine()
+  private var initialized = false
+
+  func stop() {
+    guard running else { return }
     engine.cancel()
     running = false
-    finish = Date()
+    elapsed = Date().timeIntervalSince(started)
   }
-  private func run() {
-    if running { stop() }
-    results = BenchmarkResults("")
-    // Avoid starting an LZMA run likely to exhaust memory. The actual RAM
-    // figure comes from the console program once it has chosen its settings.
-    if !Self.fits(power: power, threads: threads) {
-      log = tr("The operation requires big amount of memory (RAM).")
-      return
-    }
-    log = ""
-    start = Date()
+
+  func launch() {
+    guard !initialized else { return }
+    initialized = true
+    start(useDefaults: true)
+  }
+
+  func start(useDefaults: Bool = false) {
+    stop()
+    error = ""
+    report = BenchmarkReport()
+    elapsed = 0
+    started = Date()
+    finished = false
     running = true
-    // Fix both ends of the dictionary sweep. Each numeric result is now
-    // exactly one requested pass, with no smaller dictionaries mixed in.
-    let args = ["b", "-md\(power)", "-mds=\(power)", "-mmt\(threads)"]
     let worker = engine
-    let generation = worker.generation
-    let wanted = passes
+    let token = worker.generation
+    let selection = settings
     DispatchQueue.global(qos: .userInitiated).async {
-      var pending = wanted
       do {
-        // Bound both the process output held by Engine and the UI log.
-        // Aggregate pass statistics incrementally across long runs.
-        while pending > 0 {
-          let count = min(pending, 1000)
-          _ = try worker.run(
-            args + [String(count)], cwd: NSTemporaryDirectory(), password: "",
-            generation: generation
-          ) { chunk in
+        let options = useDefaults ? ["b", "-mgui=2"] : selection.args(mode: 2, count: 1)
+        let raw = try worker.run(
+          options, cwd: NSTemporaryDirectory(), password: "", generation: token
+        ) { _ in }
+        var parsed = BenchmarkReport()
+        parsed.append(raw)
+        guard parsed.dictionary > 0, parsed.threads > 0, parsed.required > 0 else {
+          throw EngineError.failed("7-Zip did not return benchmark settings.")
+        }
+        let ready = parsed
+        let config = BenchmarkSettings(
+          bytes: ready.dictionary, threads: ready.threads, passes: selection.passes)
+        DispatchQueue.main.async {
+          guard token == worker.generation else { return }
+          self.settings = config
+          self.report = ready
+        }
+        guard ready.fits else {
+          throw EngineError.failed(
+            tr("The operation requires big amount of memory (RAM).") + " " + ready.ramLabel)
+        }
+
+        // C++ runs the same Bench callbacks as the Windows dialog. Use bounded
+        // batches to avoid retaining an unbounded subprocess transcript in RAM.
+        var left = config.passes
+        while left > 0 {
+          let count = min(left, 1000)
+          let args = config.args(mode: left == config.passes ? 1 : 3, count: count)
+          _ = try worker.run(args, cwd: NSTemporaryDirectory(), password: "", generation: token) {
+            chunk in
             DispatchQueue.main.async {
-              guard worker.generation == generation else { return }
-              log.append(chunk)
-              if log.utf8.count > 65536 { log = String(log.suffix(32768)) }
-              results.append(chunk)
+              guard token == worker.generation else { return }
+              self.report.append(chunk)
             }
           }
-          pending -= count
+          left -= count
         }
         DispatchQueue.main.async {
-          guard worker.generation == generation else { return }
-          results.append("", final: true)
-          running = false
-          finish = Date()
+          guard token == worker.generation else { return }
+          self.complete()
+          self.finished =
+            self.report.completed == config.passes
+            && self.report.encoding.count == self.report.decoding.count
+          if !self.finished { self.error = tr("Data error") }
         }
       } catch {
+        let message = error.localizedDescription
         DispatchQueue.main.async {
-          guard worker.generation == generation else { return }
-          running = false
-          finish = Date()
-          log += "\n" + error.localizedDescription
+          guard token == worker.generation else { return }
+          self.complete()
+          self.error = message
         }
       }
     }
   }
-  private func cell(_ text: String, _ width: CGFloat) -> some View {
-    Text(text).lineLimit(1).minimumScaleFactor(0.65)
-      .frame(width: width, alignment: .trailing)
+  private func complete() {
+    elapsed = Date().timeIntervalSince(started)
+    running = false
   }
-  private func row(_ title: String, _ size: String, _ values: [String], _ index: Int) -> some View {
-    HStack(spacing: 4) {
-      Text(title).lineLimit(1).minimumScaleFactor(0.65).frame(width: 92, alignment: .leading)
-      cell(size, 65)
-      cell(values.count > index ? values[index] : "—", 78)
-      cell(values.count > index + 1 ? values[index + 1] + " %" : "—", 70)
-      cell(values.count > index + 2 ? values[index + 2] : "—", 95)
-      cell(values.count > index + 3 ? values[index + 3] : "—", 76)
-    }.monospacedDigit()
+  func transcript() -> String {
+    let fields = [
+      tr("Dictionary size:") + " " + BenchmarkSettings.label(settings.bytes),
+      tr("Number of CPU threads:") + " \(settings.threads)",
+      tr("Memory usage:") + " " + report.ramLabel,
+      tr("Passes:") + " \(report.completed) / \(settings.passes)",
+      tr("Compressing") + "\t" + report.encoding.fields.joined(separator: "\t"),
+      tr("Decompressing") + "\t" + report.decoding.fields.joined(separator: "\t"),
+      report.log(finished: finished), report.cpu, report.features, report.version, error,
+    ]
+    return fields.filter { !$0.isEmpty }.joined(separator: "\n")
   }
-  private func group(_ title: String, _ index: Int) -> some View {
-    GroupBox(title) {
-      VStack(spacing: 7) {
-        row(tr("Current"), results.dictionary, results.current, index)
-        row(tr("Resulting"), results.dictionary, results.average, index)
-      }.padding(5)
+}
+
+struct Benchmark: View {
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.colorScheme) private var theme
+  @StateObject private var task: BenchmarkSession
+  @State private var help = false
+  private let autoStart: Bool
+  private let columns: [CGFloat] = [69, 94, 77, 105, 98]
+  private let gap: CGFloat = 5
+  private var face: Color { Color(white: theme == .dark ? 0.165 : 0.941) }
+
+  init() {
+    _task = StateObject(wrappedValue: BenchmarkSession())
+    autoStart = true
+  }
+
+  #if BENCHMARK_CAPTURE
+    init(session: BenchmarkSession) {
+      _task = StateObject(wrappedValue: session)
+      autoStart = false
     }
+  #endif
+
+  private func option(
+    _ title: String, _ field: WritableKeyPath<BenchmarkSettings, Int>,
+    _ values: [Int], _ label: @escaping (Int) -> String
+  ) -> some View {
+    Menu {
+      ForEach(values, id: \.self) { value in
+        Button {
+          if task.settings[keyPath: field] != value {
+            task.settings[keyPath: field] = value
+            task.start()
+          }
+        } label: {
+          if value == task.settings[keyPath: field] {
+            Label(label(value), systemImage: "checkmark")
+          } else {
+            Text(label(value))
+          }
+        }
+      }
+    } label: {
+      Text(label(task.settings[keyPath: field]))
+    }
+    .menuStyle(.borderlessButton).menuIndicator(.hidden).opacity(0.02)
+    .frame(width: 99, height: 23)
+    .overlay {
+      HStack {
+        Text(label(task.settings[keyPath: field])).monospacedDigit()
+        Spacer()
+        Image(systemName: "chevron.down").font(.system(size: 10))
+      }.padding(.horizontal, 6).frame(height: 23)
+        .background(Color(white: theme == .dark ? 0.21 : 0.91))
+        .overlay(Rectangle().strokeBorder(.gray.opacity(0.7)))
+        .allowsHitTesting(false)
+    }.accessibilityLabel(title).accessibilityValue(label(task.settings[keyPath: field]))
   }
+
   private var controls: some View {
     HStack(spacing: 12) {
-      Grid(alignment: .leading, verticalSpacing: 7) {
-        GridRow {
-          Text(tr("Dictionary size:"))
-          Picker("", selection: $power) {
-            ForEach(18...32, id: \.self) { i in Text(BenchmarkResults.size(i)).tag(i) }
-          }.frame(width: 106)
-          Text(tr("Memory usage:") + " " + results.ram)
-        }
-        GridRow {
-          Text(tr("Number of CPU threads:"))
-          Picker("", selection: $threads) {
-            ForEach([1] + Array(stride(from: 2, through: 2 * processors, by: 2)), id: \.self) { i in
-              Text("\(i)").tag(i)
-            }
-          }.frame(width: 106)
-          Text("/ \(processors)")
-        }
+      VStack(alignment: .leading, spacing: 15) {
+        Text(tr("Dictionary size:"))
+        Text(tr("Number of CPU threads:"))
+      }.frame(width: 146, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
+      VStack(spacing: 8) {
+        option(
+          tr("Dictionary size:"), \.bytes, BenchmarkSettings.dictionaries, BenchmarkSettings.label)
+        option(tr("Number of CPU threads:"), \.threads, BenchmarkSettings.threadsList, String.init)
       }
-      Spacer()
-      VStack {
-        Button(tr("Restart")) { run() }
-        Button(tr("Stop")) { stop() }.disabled(!running)
-      }.buttonStyle(.bordered)
+      VStack(alignment: .leading, spacing: 0) {
+        Text(tr("Memory usage:"))
+        Text(task.report.ramLabel).monospacedDigit().foregroundStyle(
+          task.report.required > 0 && !task.report.fits ? Color.red : Color.primary)
+        Text("/ \(ProcessInfo.processInfo.activeProcessorCount)").padding(.top, 10)
+      }.frame(maxWidth: .infinity, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
+      VStack(spacing: 8) {
+        Button(tr("Restart")) { task.start() }.buttonStyle(DialogButton(width: 90, primary: true))
+        Button(tr("Stop")) { task.stop() }.buttonStyle(DialogButton(width: 90)).disabled(
+          !task.running)
+      }
     }
   }
-  private var stats: some View {
-    VStack(alignment: .leading, spacing: 9) {
-      controls
-      Divider()
-      HStack(spacing: 4) {
-        Spacer()
-        cell(tr("Size"), 65)
-        cell(tr("Speed:").trimmingCharacters(in: CharacterSet(charactersIn: ":")), 78)
-        cell(tr("CPU Usage"), 70)
-        cell(tr("Rating / Usage"), 95)
-        cell(tr("Rating"), 76)
-      }.padding(.trailing, 12)
-      group(tr("Compressing"), 0)
-      group(tr("Decompressing"), 4)
-      HStack {
-        VStack(alignment: .leading, spacing: 4) {
-          TimelineView(.periodic(from: start, by: 1)) { context in
-            let seconds = max(0, Int((running ? context.date : finish).timeIntervalSince(start)))
-            Text(
-              tr("Elapsed time:")
-                + String(format: " %02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
-            )
-            .monospacedDigit()
-          }
-          HStack(spacing: 4) {
-            Text(tr("Passes:") + " \(results.completed) /")
-            Picker("", selection: $passes) {
-              ForEach(passChoices, id: \.self) { i in Text("\(i)").tag(i) }
-            }.labelsHidden().frame(width: 105)
-          }
-        }
-        Spacer()
-        GroupBox(tr("Total Rating")) {
-          HStack(spacing: 4) {
-            let values = results.total
-            cell(values.count == 3 ? values[0] + " %" : "—", 70)
-            cell(values.count == 3 ? values[1] : "—", 95)
-            cell(values.count == 3 ? values[2] : "—", 76)
-          }.padding(5).monospacedDigit()
-        }
+
+  private func cells(_ strings: [String], first: Int = 0) -> some View {
+    HStack(spacing: gap) {
+      ForEach(first..<columns.count, id: \.self) { i in
+        Text(strings[i]).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+          .frame(width: columns[i], alignment: .trailing)
       }
-      HStack {
-        Text(results.cpu)
-        Spacer()
-        Text(results.version)
-      }
-      HStack {
-        Text(ProcessInfo.processInfo.operatingSystemVersionString)
-        Spacer()
-        Text("KiB/s   ·   %   ·   MIPS")
-      }.foregroundStyle(.secondary)
-    }.fixedSize(horizontal: true, vertical: true)
+    }
   }
-  var body: some View {
-    VStack(spacing: 0) {
-      ZStack(alignment: .leading) {
-        Text(tr("Benchmark")).fontWeight(.semibold).frame(maxWidth: .infinity)
-        SheetClose(action: { dismiss() }).frame(width: 14, height: 14).padding(.leading, 12)
-      }.frame(height: 32).background(Color(white: mode == .dark ? 0.12 : 1))
-      HStack(alignment: .top, spacing: 12) {
-        stats
-        ScrollViewReader { reader in
-          ScrollView([.horizontal, .vertical]) {
-            Text(log).textSelection(.enabled).font(.system(size: 10, design: .monospaced))
-              .fixedSize().padding(6).id("output")
-          }.onChange(of: log) { _, _ in reader.scrollTo("output", anchor: .bottomLeading) }
-        }.frame(width: 236, height: 340)
-          .background(Color(nsColor: .textBackgroundColor))
-          .overlay(Rectangle().strokeBorder(.gray.opacity(0.6)))
-      }.padding(12)
-      Divider()
+
+  private func border(_ title: String) -> some View {
+    Rectangle().strokeBorder(Color.gray.opacity(0.55))
+      .overlay(alignment: .topLeading) {
+        Text(tr(title)).padding(.horizontal, 4).background(face).offset(x: 7, y: -8)
+      }
+  }
+
+  private func group(_ title: String, current: BenchmarkSample, resulting: BenchmarkSample)
+    -> some View
+  {
+    VStack(spacing: 6) {
       HStack {
-        if running { ProgressView().controlSize(.small) }
+        Text(tr("Current")).lineLimit(1).minimumScaleFactor(0.7)
+        Spacer(minLength: 0)
+        cells(current.fields)
+      }
+      HStack {
+        Text(tr("Resulting")).lineLimit(1).minimumScaleFactor(0.7)
+        Spacer(minLength: 0)
+        cells(resulting.fields)
+      }
+    }.padding(.horizontal, 11).padding(.top, 15).padding(.bottom, 8).overlay(border(title))
+  }
+
+  private var summary: some View {
+    HStack(alignment: .top, spacing: 12) {
+      VStack(alignment: .leading, spacing: 5) {
+        TimelineView(.periodic(from: task.started, by: 1)) { context in
+          HStack {
+            Text(tr("Elapsed time:"))
+            Spacer()
+            Text(
+              task.running
+                ? "\(Int(max(0,context.date.timeIntervalSince(task.started)))) s"
+                : String(format: "%.3f s", task.elapsed))
+          }
+        }
+        HStack {
+          Text(tr("Passes:"))
+          Spacer()
+          Text("\(task.report.completed) /")
+        }
+        option(tr("Passes:"), \.passes, BenchmarkSettings.counts, String.init)
+      }.frame(width: 191).monospacedDigit()
+      Spacer()
+      let score = task.finished ? task.report.encoding + task.report.decoding : BenchmarkSample()
+      cells(score.fields, first: 2).padding(.horizontal, 11).frame(height: 51)
+        .overlay(border("Total Rating"))
+    }
+  }
+
+  private var featureLabel: String {
+    // The full kernel build is still available in the tooltip and copied report.
+    task.report.features.components(separatedBy: " : ")
+      .filter { !$0.hasPrefix("Darwin Kernel Version ") }
+      .joined(separator: " : ")
+  }
+  private var stats: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      controls
+      let titles = [
+        tr("Size"), tr("Speed:").trimmingCharacters(in: CharacterSet(charactersIn: ":")),
+        tr("CPU Usage"), tr("Rating / Usage"), tr("Rating"),
+      ]
+      cells(titles).frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 11).padding(
+        .top, 16)
+      group("Compressing", current: task.report.currentEncode, resulting: task.report.encoding)
+        .padding(.top, 11)
+      group("Decompressing", current: task.report.currentDecode, resulting: task.report.decoding)
+        .padding(.top, 16)
+      Text(task.error.isEmpty ? " " : task.error).foregroundStyle(.red).lineLimit(1)
+        .minimumScaleFactor(0.65).frame(height: 25).help(task.error)
+      summary
+      VStack(alignment: .leading, spacing: 5) {
+        Text(task.report.cpu).lineLimit(1)
+        HStack {
+          Text(ProcessInfo.processInfo.operatingSystemVersionString)
+          Spacer()
+          Text(task.report.version)
+        }
+        Text(featureLabel).lineLimit(2).truncationMode(.middle).help(task.report.features)
+      }.frame(maxWidth: .infinity, minHeight: 71, alignment: .topLeading).padding(.top, 9)
+    }.frame(width: 584)
+  }
+
+  private var output: some View {
+    let report = task.report.log(finished: task.finished)
+    return ScrollViewReader { reader in
+      ScrollView {
+        Text(report).textSelection(.enabled).font(.system(size: 11, design: .monospaced))
+          .frame(maxWidth: .infinity, alignment: .leading).id("end")
+      }.onChange(of: report) { _, _ in
+        if task.finished { reader.scrollTo("end", anchor: .bottom) }
+      }
+    }.frame(width: 223, height: 399)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(alignment: .top, spacing: 14) {
+        stats
+        output
+      }
+      HStack {
         Button(tr("Copy")) {
           NSPasteboard.general.clearContents()
-          NSPasteboard.general.setString(log, forType: .string)
-        }.disabled(log.isEmpty)
+          NSPasteboard.general.setString(task.transcript(), forType: .string)
+        }.disabled(task.report.dictionary == 0)
         Spacer()
-        Button(tr("Help")) { showingHelp = true }
-          .popover(isPresented: $showingHelp) {
-            VStack(alignment: .leading, spacing: 7) {
-              Text("7-Zip  ·  LZMA").fontWeight(.semibold)
-              Text("7zz b -md\(power) -mds=\(power) -mmt\(threads) \(min(passes,1000))")
-                .monospaced()
-              if passes > 1000 {
-                Text(
-                  tr(
-                    "Long runs repeat batches of 1,000 passes. Copy exports the most recent output."
-                  ))
-              }
-              Text(tr("Speed:") + " KiB/s")
-              Text(tr("CPU Usage") + "  ·  100% = 1 CPU")
-              Text(tr("Rating") + "  ·  MIPS")
-              Text(tr("Rating / Usage") + "  ·  MIPS × 100 / %")
-            }.padding()
+        Button(tr("Help")) { help = true }
+          .popover(isPresented: $help) {
+            VStack(alignment: .leading, spacing: 8) {
+              Text("7-Zip · LZMA").fontWeight(.semibold)
+              Text(
+                tr("Changing the dictionary, thread count or number of passes restarts the test."))
+              Text(
+                tr(
+                  "Size is the processed volume. Speed is measured in KiB per second. CPU usage is 100% per logical processor."
+                ))
+              Text(
+                tr(
+                  "Rating is measured in GIPS. Rating / Usage normalizes it to one fully utilized CPU thread. Total Rating is shown after all passes finish."
+                ))
+            }.padding(16).frame(width: 363).fixedSize(horizontal: false, vertical: true)
           }
-        Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
-      }.padding(10)
-    }.font(.system(size: 12)).background(Color(white: mode == .dark ? 0.165 : 0.941))
-      .onAppear { run() }.onDisappear { stop() }
-      .onChange(of: [power, threads, passes]) { _, _ in run() }
+        Button(tr("Cancel")) {
+          task.stop()
+          dismiss()
+        }.keyboardShortcut(.cancelAction)
+        Spacer().frame(width: 223)
+      }
+    }.modifier(DialogWindow(title: tr("Benchmark")))
+      .onAppear { if autoStart { task.launch() } }
+      .onDisappear { task.stop() }
   }
 }

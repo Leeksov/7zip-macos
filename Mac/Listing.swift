@@ -34,6 +34,44 @@ enum ListingIcons {
   }
 }
 
+/// Keep local paths and archive member identifiers strictly separated.
+/// File promises are written by the host only when a receiving app requests data.
+@MainActor
+enum ListingDrag {
+  typealias Promise = (Entry) -> NSPasteboardWriting?
+  typealias Destination = ([URL], Entry?) -> Bool
+
+  static func writer(_ item: Entry, archive: Bool, promise: Promise?) -> NSPasteboardWriting? {
+    if archive { return promise?(item) }
+    guard item.id.hasPrefix("/") else { return nil }
+    return NSURL(fileURLWithPath: item.id, isDirectory: item.folder)
+  }
+
+  static func selected(_ item: Entry, among ordered: [Entry], ids: Set<String>) -> [Entry] {
+    guard ids.count > 1, ids.contains(item.id) else { return [item] }
+    let all = ordered.filter { ids.contains($0.id) }
+    // Flat view can include both a folder and its descendants.
+    let parents = Set(all.filter(\.folder).map(\.id))
+    guard !parents.isEmpty else { return all }
+    return all.filter { file in
+      !file.id.indices.contains { file.id[$0] == "/" && parents.contains(String(file.id[..<$0])) }
+    }
+  }
+
+  static func files(_ board: NSPasteboard) -> [URL]? {
+    guard let items = board.pasteboardItems, !items.isEmpty else { return nil }
+    var paths = [URL]()
+    for item in items {
+      guard let string = item.string(forType: .fileURL), let path = URL(string: string),
+        path.isFileURL, ["", "localhost"].contains(path.host ?? ""), path.path.hasPrefix("/"),
+        !path.path.utf8.contains(0), path.path != "/"
+      else { return nil }
+      paths.append(path)
+    }
+    return paths
+  }
+}
+
 /// A single lookup obtains both date fields or both immediate child counts.
 /// Missing values are distinct from an empty directory or the Unix epoch.
 struct ListingMetadata: Sendable {
@@ -264,7 +302,8 @@ struct Listing: NSViewRepresentable {
   let up: () -> Void
   let remove: () -> Void
   let activate: () -> Void
-  var promise: ((Entry) -> NSPasteboardWriting?)? = nil
+  var promise: ListingDrag.Promise? = nil
+  var dropInto: ListingDrag.Destination? = nil
 
   @AppStorage("showParent") private var showParent = true
   @AppStorage("realIcons") private var realIcons = true
@@ -313,6 +352,8 @@ struct Listing: NSViewRepresentable {
         "Use Shift with the arrow keys to select a range, Space to toggle and Insert to mark and advance."
       ))
     table.setDraggingSourceOperationMask(.copy, forLocal: false)
+    table.setDraggingSourceOperationMask(.copy, forLocal: true)
+    if dropInto != nil { table.registerForDraggedTypes([.fileURL]) }
     for (key, title, width) in Self.columns {
       let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
       column.headerCell = DetailHeader(textCell: tr(title))
@@ -928,9 +969,42 @@ struct Listing: NSViewRepresentable {
     {
       guard items.indices.contains(row - offset) else { return nil }
       let entry = items[row - offset]
-      // An archive member is never a host path. Its writer supplies the file on drop.
-      if owner.archive { return owner.promise?(entry) }
-      return NSURL(fileURLWithPath: entry.id)
+      return ListingDrag.writer(entry, archive: owner.archive, promise: owner.promise)
+    }
+
+    private func folder(at row: Int) -> Entry? {
+      guard items.indices.contains(row - offset), items[row - offset].folder else { return nil }
+      return items[row - offset]
+    }
+
+    func tableView(
+      _ table: NSTableView, validateDrop info: NSDraggingInfo,
+      proposedRow: Int, proposedDropOperation: NSTableView.DropOperation
+    ) -> NSDragOperation {
+      guard owner.dropInto != nil, info.draggingSourceOperationMask.contains(.copy),
+        info.draggingPasteboard.availableType(from: [.fileURL]) != nil
+      else { return [] }
+      // A file manager never inserts "between" rows. Target the actual folder
+      // under the pointer, or highlight the entire panel for a background drop.
+      let row = table.row(at: table.convert(info.draggingLocation, from: nil))
+      let target = folder(at: row)
+      if (info.draggingSource as? NSTableView) === table,
+        target == nil || table.isRowSelected(row)
+      {
+        return []
+      }
+      table.setDropRow(target == nil ? -1 : row, dropOperation: .on)
+      return .copy
+    }
+
+    func tableView(
+      _ table: NSTableView, acceptDrop info: NSDraggingInfo,
+      row: Int, dropOperation: NSTableView.DropOperation
+    ) -> Bool {
+      guard let drop = owner.dropInto, let files = ListingDrag.files(info.draggingPasteboard) else {
+        return false
+      }
+      return drop(files, folder(at: row))
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {

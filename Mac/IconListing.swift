@@ -10,6 +10,8 @@ struct IconListing: View {
   let remove: () -> Void
   let activate: () -> Void
   var archive: Bool = true
+  var promise: ListingDrag.Promise? = nil
+  var dropInto: ListingDrag.Destination? = nil
 
   @Environment(\.colorScheme) private var scheme
   @AppStorage("showParent") private var showParent = true
@@ -177,16 +179,121 @@ struct IconListing: View {
     }
   }
 
-  private struct LocalFileDrag: ViewModifier {
-    let path: String?
-
-    @ViewBuilder func body(content: Content) -> some View {
-      if let path, path.hasPrefix("/") {
-        content.onDrag { NSItemProvider(object: NSURL(fileURLWithPath: path)) }
-      } else {
-        content
+  /// Use an AppKit drag source because SwiftUI onDrag cannot supply an
+  /// NSFilePromiseProvider or a separate pasteboard item for every selected row.
+  private struct TileDrag: NSViewRepresentable {
+    let entry: Entry
+    let items: () -> [NSDraggingItem]
+    let click: (NSEvent) -> Void
+    let rightClick: () -> Void
+    let drop: ListingDrag.Destination?
+    func makeNSView(context: Context) -> TileView {
+      let view = TileView()
+      view.setAccessibilityElement(false)
+      return view
+    }
+    func updateNSView(_ view: TileView, context: Context) {
+      view.cell = self
+      let accept = entry.folder && drop != nil
+      if view.accepts != accept {
+        view.accepts = accept
+        if accept {
+          view.registerForDraggedTypes([.fileURL])
+        } else {
+          view.unregisterDraggedTypes()
+        }
       }
     }
+
+    final class TileView: NSView, NSDraggingSource {
+      var cell: TileDrag?
+      var accepts = false
+      private var down: NSEvent?
+      private var targeting = false { didSet { needsDisplay = true } }
+
+      override func mouseDown(with event: NSEvent) {
+        // Defer selection until mouse up. Dragging a selected item must
+        // preserve the full selection, including in single-click mode.
+        down = event
+      }
+      override func mouseUp(with event: NSEvent) {
+        defer { down = nil }
+        if let down, bounds.contains(convert(event.locationInWindow, from: nil)) {
+          cell?.click(down)
+        }
+      }
+      override func rightMouseDown(with event: NSEvent) {
+        cell?.rightClick()
+        super.rightMouseDown(with: event)
+      }
+      override func mouseDragged(with event: NSEvent) {
+        guard let down, let cell else { return }
+        let a = event.locationInWindow
+        let b = down.locationInWindow
+        guard hypot(a.x - b.x, a.y - b.y) >= 4 else { return }
+        self.down = nil
+        let writers = cell.items()
+        guard !writers.isEmpty else { return }
+        let point = convert(a, from: nil)
+        for writer in writers {
+          var frame = writer.draggingFrame
+          frame.origin = CGPoint(x: point.x - 12, y: point.y - 12)
+          writer.draggingFrame = frame
+        }
+        let session = beginDraggingSession(with: writers, event: event, source: self)
+        session.draggingFormation = .stack
+      }
+      func draggingSession(
+        _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
+      ) -> NSDragOperation { .copy }
+
+      override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        targeting =
+          accepts && (sender.draggingSource as? TileView) !== self
+          && sender.draggingSourceOperationMask.contains(.copy)
+          && sender.draggingPasteboard.availableType(from: [.fileURL]) != nil
+        return targeting ? .copy : []
+      }
+      override func draggingExited(_ sender: NSDraggingInfo?) { targeting = false }
+      override func draggingEnded(_ sender: NSDraggingInfo) { targeting = false }
+      override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        defer { targeting = false }
+        guard let cell, cell.entry.folder, let drop = cell.drop,
+          let files = ListingDrag.files(sender.draggingPasteboard)
+        else { return false }
+        return drop(files, cell.entry)
+      }
+      override func draw(_ dirtyRect: NSRect) {
+        guard targeting else { return }
+        NSColor.controlAccentColor.setStroke()
+        let border = NSBezierPath(rect: bounds.insetBy(dx: 1, dy: 1))
+        border.lineWidth = 2
+        border.stroke()
+      }
+    }
+  }
+
+  private func dragItems(_ item: Entry, index: Int) -> [NSDraggingItem] {
+    guard archive == orderedArchive else { return [] }
+    let group = ListingDrag.selected(item, among: ordered, ids: selection)
+    var result = [NSDraggingItem]()
+    for element in group {
+      guard let writer = ListingDrag.writer(element, archive: archive, promise: promise) else {
+        return []
+      }
+      let image =
+        element.folder ? ListingIcons.folder : ListingIcons.file(realIcons ? element.name : "")
+      let drag = NSDraggingItem(pasteboardWriter: writer)
+      drag.setDraggingFrame(NSRect(x: 0, y: 0, width: 24, height: 24), contents: image)
+      result.append(drag)
+    }
+    if !selection.contains(item.id) {
+      choose(index)
+    } else {
+      activate()
+      focused = true
+    }
+    return result
   }
 
   private func cell(_ i: Int) -> some View {
@@ -208,15 +315,32 @@ struct IconListing: View {
       Rectangle().strokeBorder(gridLines ? Color.gray.opacity(0.25) : .clear).allowsHitTesting(
         false)
     )
-    .onTapGesture {
-      var modifiers: EventModifiers = []
-      if NSEvent.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
-      if NSEvent.modifierFlags.contains(.command) { modifiers.insert(.command) }
-      if alternativeSelection && !singleClick { modifiers.insert(.control) }
-      choose(i, modifiers: modifiers)
-      if singleClick && modifiers.isEmpty { enter(i) }
+    .overlay {
+      if let entry {
+        TileDrag(
+          entry: entry, items: { dragItems(entry, index: i) },
+          click: { event in
+            var modifiers: EventModifiers = []
+            if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
+            if event.modifierFlags.contains(.command) { modifiers.insert(.command) }
+            if alternativeSelection && !singleClick { modifiers.insert(.control) }
+            if event.clickCount == 1 { choose(i, modifiers: modifiers) }
+            if (singleClick && modifiers.isEmpty && event.clickCount == 1)
+              || (!singleClick && event.clickCount == 2)
+            {
+              enter(i)
+            }
+          },
+          rightClick: {
+            if !selection.contains(entry.id) { choose(i) } else { activate() }
+          }, drop: dropInto)
+      } else {
+        Color.clear.contentShape(Rectangle()).onTapGesture(count: singleClick ? 1 : 2) {
+          choose(i)
+          enter(i)
+        }
+      }
     }
-    .simultaneousGesture(TapGesture(count: 2).onEnded { if !singleClick { enter(i) } })
     .overlay(
       Rectangle().strokeBorder(focused && cursor == i ? Color.accentColor : Color.clear)
         .allowsHitTesting(false)
@@ -229,7 +353,6 @@ struct IconListing: View {
       enter(i)
     }
     .help(name)
-    .modifier(LocalFileDrag(path: archive || orderedArchive ? nil : entry?.id))
     .id(i)
   }
 

@@ -74,6 +74,55 @@ struct FinderRequest: Identifiable {
 }
 
 final class FinderServices: NSObject, NSApplicationDelegate, ObservableObject {
+  var activePanels = [Panel]()
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    if activePanels.contains(where: { $0.busy }) {
+      let alert = NSAlert()
+      alert.messageText = tr("An operation is still running.")
+      alert.informativeText = tr("Wait for completion or cancel the operation before quitting.")
+      alert.runModal()
+      return .terminateCancel
+    }
+    let pending = activePanels.flatMap(\.unsavedFiles)
+    guard !pending.isEmpty else { return .terminateNow }
+    let alert = NSAlert()
+    alert.messageText = tr("Some changes have not been saved to the archive.")
+    alert.informativeText = pending.prefix(8).map { url($0).lastPathComponent }.joined(
+      separator: "\n")
+    alert.addButton(withTitle: tr("Save Copies…"))
+    alert.addButton(withTitle: tr("Cancel"))
+    alert.addButton(withTitle: tr("Discard Changes")).hasDestructiveAction = true
+    switch alert.runModal() {
+    case .alertFirstButtonReturn:
+      let picker = NSOpenPanel()
+      picker.canCreateDirectories = true
+      picker.canChooseDirectories = true
+      picker.canChooseFiles = false
+      guard picker.runModal() == .OK, let destination = picker.url else { return .terminateCancel }
+      do {
+        for file in pending {
+          let src = url(file)
+          var dst = destination.appendingPathComponent(src.lastPathComponent)
+          var i = 1
+          while fm.fileExists(atPath: dst.path) {
+            dst = destination.appendingPathComponent("\(i)-" + src.lastPathComponent)
+            i += 1
+          }
+          try fm.copyItem(at: src, to: dst)
+          guard fm.contentsEqual(atPath: file, andPath: dst.path) else {
+            throw CocoaError(.fileWriteUnknown)
+          }
+        }
+      } catch {
+        NSAlert(error: error).runModal()
+        return .terminateCancel
+      }
+    case .alertThirdButtonReturn: break
+    default: return .terminateCancel
+    }
+    for panel in activePanels { for file in pending { panel.forgetEdits(at: file) } }
+    return .terminateNow
+  }
   @Published var request: FinderRequest?
   func applicationDidFinishLaunching(_ notification: Notification) {
     NSApp.servicesProvider = self
@@ -238,8 +287,7 @@ extension Panel {
           + tr("The operation is not supported for this folder."))
       return
     }
-    run(["a", "-bsp1", "-spd"] + switches + ["--", path] + relative, pw, cwd: base) { [self] _, _ in
-      let attachments = split ? volumes() : [destination]
+    func compose(_ attachments: [URL]) {
       guard !attachments.isEmpty, attachments.allSatisfy({ fm.fileExists(atPath: $0.path) }) else {
         show(CocoaError(.fileReadNoSuchFile).localizedDescription)
         return
@@ -257,6 +305,14 @@ extension Panel {
         }
         service.perform(withItems: attachments)
       #endif
+    }
+    if createVolumesIfNeeded(
+      path: path, switches: switches, paths: relative, base: base, password: pw, completed: compose)
+    {
+      return
+    }
+    run(["a", "-bsp1", "-spd"] + switches + ["--", path] + relative, pw, cwd: base) { _, _ in
+      compose(split ? volumes() : [destination])
     }
   }
 

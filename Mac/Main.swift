@@ -60,8 +60,8 @@ struct FileMenu: View {
       Divider()
       Button(tr("Rename") + "\tF2") { p.create("Rename") }.disabled(
         p.selection.count != 1)
-      Button(tr("Copy To…") + "\tF5") { p.transfer(false) }
-      Button(tr("Move To…") + "\tF6") { p.transfer(true) }
+      Button(tr("Copy To…") + "\tF5") { p.routeTransfer(false) }
+      Button(tr("Move To…") + "\tF6") { p.routeTransfer(true) }
       Button(tr("Delete") + "\tDel") { p.remove() }
       Divider()
       Button(tr("Split file…")) { p.sheet = .split }.disabled(
@@ -123,6 +123,9 @@ struct Bar: View {
   let toolbarLabels = [
     "Add", "Extract", "Test", "Copy", "Move", "Delete", "Info",
   ]
+  func servicesForRecovery() {
+    NSWorkspace.shared.activateFileViewerSelecting(p.unsavedFiles.map(url))
+  }
   func perform(_ i: Int) {
     switch i {
     case 0: p.add()
@@ -130,8 +133,8 @@ struct Bar: View {
       p.samePaneTransfer = false
       if p.source.isEmpty { p.message(tr("Select an archive.")) } else { p.sheet = .extract }
     case 2: p.test()
-    case 3: p.transfer(false)
-    case 4: p.transfer(true)
+    case 3: p.routeTransfer(false)
+    case 4: p.routeTransfer(true)
     case 5: p.remove()
     default: p.info()
     }
@@ -207,6 +210,8 @@ struct Bar: View {
           p.lastOperationLog.isEmpty)
         Button(tr("Benchmark")) { p.sheet = .benchmark }
         Divider()
+        Button(tr("Recover unsaved edits…")) { servicesForRecovery() }.disabled(
+          p.unsavedFiles.isEmpty)
         Button(tr("Delete Temporary Files…")) { p.sheet = .temporary }
       }.classicMenu()
       Menu(tr("Help")) {
@@ -251,6 +256,10 @@ struct Pane: View {
   @State var preferencesVersion = 0
   let active: Bool
   let activate: () -> Void
+  private func drop(_ files: [URL], _ folder: Entry?) -> Bool {
+    activate()
+    return p.dropFiles(files, into: folder)
+  }
   @Environment(\.colorScheme) var mode
   var body: some View {
     VStack(spacing: 0) {
@@ -260,11 +269,12 @@ struct Pane: View {
           Listing(
             rows: p.rows, selection: $p.selection, archive: p.inside, open: { p.open($0) },
             up: p.up, remove: p.remove, activate: activate,
-            promise: { ArchivePromise(panel: p, member: $0)?.provider() })
+            promise: { ArchivePromise(panel: p, member: $0)?.provider() }, dropInto: drop)
         } else {
           IconListing(
             rows: p.rows, selection: $p.selection, mode: p.viewMode, open: { p.open($0) }, up: p.up,
-            remove: p.remove, activate: activate, archive: p.inside)
+            remove: p.remove, activate: activate, archive: p.inside,
+            promise: { ArchivePromise(panel: p, member: $0)?.provider() }, dropInto: drop)
         }
       }
       .id(preferencesVersion)
@@ -410,6 +420,7 @@ struct Root: View {
           }
         }
         if dual { right.restore("right") }
+        services.activePanels = [left, right]
         left.partner = right
         right.partner = left
         let a = left
@@ -500,8 +511,8 @@ struct Root: View {
           case 118 where shift: p.create("Create File")
           case 118: p.editor(true)
           case 120: if p.selection.count == 1 { p.create("Rename") }
-          case 96: p.transfer(false, samePane: shift)
-          case 97: p.transfer(true, samePane: shift)
+          case 96: p.routeTransfer(false, samePane: shift)
+          case 97: p.routeTransfer(true, samePane: shift)
           case 98: p.create("Create Folder")
           case 101: dual.toggle()
           case 15 where control || event.modifierFlags.contains(.command): p.refresh()
@@ -534,7 +545,7 @@ struct Root: View {
       if !right.address.isEmpty { right.remember("right") }
       for pane in [left, right] {
         pane.engine.cancel()
-        for path in pane.tempPaths { try? fm.removeItem(atPath: path) }
+        pane.cleanupTemporaryFiles()
       }
     }
   }

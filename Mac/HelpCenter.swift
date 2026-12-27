@@ -140,7 +140,7 @@ private struct HelpTopic: Identifiable {
 
       For an existing archive, review the update mode carefully. Synchronization may remove entries that are missing from the input. Leave Delete files after compression off if you need to keep the originals.
 
-      The SFX option creates a Windows self-extracting archive. Supply the original 7z.sfx module from a trusted copy of 7-Zip for Windows. The resulting executable is intended for Windows.
+      Select 7z and enable Create SFX archive. The app uses the built-in 7z.sfx and changes the output extension to .exe. Choose LZMA2, LZMA, PPMd or Copy. Clear the volume size first. The resulting archive can extract itself on Windows. On macOS, use 7-Zip to open or extract it.
       """, keywords: ["Create archive", "Update mode", "SFX"],
       related: ["compression", "passwords", "volumes"]),
     .init(
@@ -160,7 +160,7 @@ private struct HelpTopic: Identifiable {
 
       Press F3 to view a file or F4 to edit up to 16 MiB of text. Choose UTF-8, UTF-16, Windows-1251 or Windows-1252. Larger files open in read-only pages. You can switch to a hexadecimal view. Saving an archived file starts an archive update.
 
-      After changing an archive inside another archive, go up one level and confirm whether to update the parent. Allow space for a temporary copy and wait for the update to finish.
+      If an archive update fails, look under Tools → Recover unsaved edits. Before quitting you can save copies of outstanding edits.\n\n      After changing an archive inside another archive, go up one level and confirm whether to update the parent. Allow space for a temporary copy and wait for the update to finish.
       """, keywords: ["Nested archives", "Replace file", "View file"], related: ["test"]),
     .init(
       "test", "Test and calculate checksums", fileManager,
@@ -188,7 +188,7 @@ private struct HelpTopic: Identifiable {
       """
       Choose Tools → Last operation to view, copy or save the latest operation log. The log stays in memory and is limited to the last 65,536 characters.
 
-      Open Tools → Benchmark to measure compression and decompression. Choose the dictionary size, number of threads and passes. Reduce these values if the test uses too much memory or slows other applications.
+      Open Tools → Benchmark to measure compression and decompression. The benchmark runs the original LZMA test at the selected dictionary size. The top rows show the active phase and the accumulated rows average completed passes. Ratings are shown in GIPS. Choose the dictionary size, number of threads and passes. Reduce these values if the test uses too much memory or slows other applications.
 
       For a fair comparison, use the same settings on each run. Current shows the active result. Average summarizes completed work. Performance on real files varies with their contents.
       """, keywords: ["Performance", "Speed", "CPU"]),

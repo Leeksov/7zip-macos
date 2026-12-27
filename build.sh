@@ -15,6 +15,7 @@ if [[ -e "$app" || -L "$app" ]]; then
     fi
 fi
 
+(cd Mac/SFX && shasum -a 256 -c SHA256SUMS)
 make -C "$bundle" -j6 -f ../../cmpl_mac_arm64.mak
 make -C "$bundle" -j6 -f ../../cmpl_mac_x64.mak MY_ARCH='-arch x86_64 -mmacosx-version-min=14.0'
 
@@ -34,7 +35,7 @@ bin="$contents/MacOS"
 mkdir -p "$bin" "$contents/Resources"
 cp -X Mac/Info.plist "$contents/Info.plist"
 plutil -lint "$contents/Info.plist"
-cp -X Mac/Assets/* DOC/License.txt DOC/copying.txt DOC/unRarLicense.txt "$contents/Resources/"
+cp -X Mac/SFX/7z.sfx Mac/SFX/Windows-License.txt Mac/SFX/SFX-NOTICE.txt Mac/Assets/* DOC/License.txt DOC/copying.txt DOC/unRarLicense.txt "$contents/Resources/"
 cp -R Mac/Languages/Source/Lang "$contents/Resources/"
 cp -R Mac/Languages/*.lproj Mac/Languages/index.json Mac/Languages/CREDITS.txt "$contents/Resources/"
 xcrun lipo -create "$bundle/b/m_arm64/7zz" "$bundle/b/m_x64/7zz" -output "$bin/7zz"

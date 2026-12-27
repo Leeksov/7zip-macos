@@ -288,6 +288,63 @@ private final class Actions {
       try wait(p, .extract)
       try check(p.selected.count == 1, "Unexpected extraction selection")
     }
+    test("Copy from archive to a subfolder in the opposite archive") { p in
+      let peer = Panel()
+      try fixture("from.zip", "inside/first.bin", other)
+      try fixture("to.zip", "target/kept.txt", content)
+      try invoke(p, "open", ["from.zip"])
+      try invoke(peer, "open", ["to.zip"])
+      p.display("inside/")
+      p.selection = ["inside/first.bin"]
+      peer.display("target/")
+      defer { p.cleanupTemporaryFiles() }
+      p.sendToArchive(peer, move: false)
+      try wait(p)
+      try wait(peer)
+      try unpack("to.zip")
+      try compare("out/target/first.bin", other)
+      try compare("out/target/kept.txt", content)
+      try check(p.items.first?.id == "inside/first.bin", "Source archive changed")
+    }
+    test("Drop on archive directory, then rename and remove through the panel") { p in
+      try fixture("drop.zip", "folder/existing.txt", content)
+      try write(other, "file.dat")
+      try invoke(p, "open", ["drop.zip"])
+      try check(p.dropFiles([url(path("file.dat"))], into: p.rows.first), "Drop rejected")
+      try wait(p)
+      try check(p.items.contains { $0.id == "folder/file.dat" }, "Wrong target")
+      p.archiveRename("folder/file.dat", "folder/renamed.dat")
+      try wait(p)
+      try check(p.items.contains { $0.id == "folder/renamed.dat" }, "Rename failed")
+      p.archiveDelete(["folder/renamed.dat"], password: "")
+      try wait(p)
+      try unpack("drop.zip")
+      try compare("out/folder/existing.txt", content)
+      try check(!p.items.contains { $0.id == "folder/renamed.dat" }, "Delete failed")
+    }
+    test("Drop on local directory copies without removing its source") { p in
+      try write(content, "folder/existing.txt")
+      p.navigate(root.path, synchronous: true)
+      guard let folder = p.rows.first(where: { $0.name == "folder" }) else {
+        throw ActionFailure(reason: "No folder")
+      }
+      try check(p.dropFiles([url(path(filename))], into: folder), "Drop declined")
+      try wait(p)
+      try compare("folder/" + filename, content)
+      try compare(filename, content)
+    }
+    test("Unsaved work survives cleanup until a successful archive write-back") { p in
+      try write(content, "recovery/edit.txt")
+      p.tempPaths = [path("recovery")]
+      p.trackEdits(at: path("recovery/edit.txt"))
+      try write(other, "recovery/edit.txt")
+      p.cleanupTemporaryFiles()
+      try compare("recovery/edit.txt", other)
+      try check(p.disposablePaths.isEmpty, "Unsaved file offered for cleanup")
+      p.forgetEdits(at: path("recovery/edit.txt"))
+      p.cleanupTemporaryFiles()
+      try check(!fm.fileExists(atPath: path("recovery")), "Clean file left behind")
+    }
     test("open archive") { p in
       try fixture("test.zip", "nested/" + filename, content)
       try invoke(p, "open", ["test.zip"])

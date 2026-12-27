@@ -35,6 +35,32 @@ private struct ListingTests {
     let b = try directory("B", 2, 3)
     let c = try directory("C", 0, 2)
     let rows = [a, b, c]
+    let nested = Entry(
+      id: a.id + "/file", name: "file", folder: false, size: 0, packed: 0, modified: "",
+      attributes: "", crc: "")
+    let ordered = [a, nested, b, c]
+    let selected: Set<String> = [a.id, nested.id, c.id]
+    precondition(ListingDrag.selected(a, among: ordered, ids: selected) == [a, c])
+    precondition(ListingDrag.selected(b, among: ordered, ids: selected) == [b])
+    let promise = NSPasteboardItem()
+    precondition(ListingDrag.writer(a, archive: true, promise: nil) == nil)
+    let writer = ListingDrag.writer(
+      a, archive: true,
+      promise: { entry in
+        precondition(entry == a)
+        return promise
+      })
+    precondition((writer as? NSPasteboardItem) === promise)
+    let clipboard = NSPasteboard.withUniqueName()
+    defer { clipboard.releaseGlobally() }
+    let localWriters = [a, c].compactMap { ListingDrag.writer($0, archive: false, promise: nil) }
+    precondition(clipboard.writeObjects(localWriters))
+    precondition(ListingDrag.files(clipboard)?.map(\.path) == [a.id, c.id])
+    clipboard.clearContents()
+    clipboard.setString("https://example.invalid/", forType: .fileURL)
+    precondition(ListingDrag.files(clipboard) == nil)
+    print(
+      "PASS: file promises, multi-selection, flat child deduplication and private file URL drops")
     let counts = await ListingOrder(key: "files").backgroundSort(rows)
     precondition(counts?.rows == [c, b, a], "Sort numeric counts without counting descendants")
     let cached = counts!.metadata

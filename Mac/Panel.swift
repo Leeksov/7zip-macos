@@ -236,8 +236,38 @@ final class Panel: ObservableObject {
   var encrypted = false, encryptedHeaders = false, editMode = false, editorPath = "", editID = ""
   var mailTarget = ""
   var tempPaths = [String]()
+  // A modified temporary document stays recoverable until a verified write-back
+  // or an explicit user decision at quit. Never infer success from sheet dismissal.
+  private struct EditStamp: Equatable {
+    let device: dev_t, inode: ino_t, bytes: off_t, seconds: Int, nanos: Int
+    init?(_ path: String) {
+      var st = stat()
+      guard lstat(path, &st) == 0, st.st_mode & S_IFMT == S_IFREG else { return nil }
+      device = st.st_dev
+      inode = st.st_ino
+      bytes = st.st_size
+      seconds = st.st_ctimespec.tv_sec
+      nanos = st.st_ctimespec.tv_nsec
+    }
+  }
+  private var edits = [String: EditStamp]()
+  func trackEdits(at path: String) { if let stamp = EditStamp(path) { edits[path] = stamp } }
+  func forgetEdits(at path: String) { edits.removeValue(forKey: path) }
+  var unsavedFiles: [String] {
+    edits.compactMap { path, old in
+      guard let now = EditStamp(path), now != old else { return nil }
+      return path
+    }.sorted()
+  }
+  func cleanupTemporaryFiles() {
+    let keep = unsavedFiles
+    for folder in tempPaths where !keep.contains(where: { $0.hasPrefix(folder + "/") }) {
+      try? fm.removeItem(atPath: folder)
+    }
+  }
   var disposablePaths: [String] {
-    let protected = stack.flatMap { [$0.archive, $0.file] } + [archive, editorPath, directory]
+    let protected =
+      stack.flatMap { [$0.archive, $0.file] } + [archive, editorPath, directory] + unsavedFiles
     return tempPaths.filter { path in
       !protected.contains(where: { $0 == path || $0.hasPrefix(path + "/") })
     }
@@ -589,7 +619,11 @@ final class Panel: ObservableObject {
           && ask(tr("The nested archive has changed. Update the original archive?"), confirm: true)
             != nil
         load(prev.archive, prev.prefix, restoringParent: true) { [self] in
-          if save { updateArchive([(prev.file, prev.member)], confirm: false) }
+          if save {
+            updateArchive([(prev.file, prev.member)], confirm: false) { [weak self] in
+              self?.forgetEdits(at: prev.file)
+            }
+          }
         }
         return
       }
@@ -644,6 +678,49 @@ final class Panel: ObservableObject {
       sheet = .add
     }
   }
+  func createVolumesIfNeeded(
+    path: String, switches: [String], paths: [String], base: String, password: String,
+    completed: @escaping ([URL]) -> Void
+  ) -> Bool {
+    guard switches.contains(where: { $0.hasPrefix("-sfx") }),
+      switches.contains(where: { $0.hasPrefix("-v") })
+    else { return false }
+    guard !busy else { return true }
+    let generation = engine.generation
+    operation = tr("Creating split SFX archive")
+    mayPause = true
+    busy = true
+    status = ""
+    DispatchQueue.global(qos: .userInitiated).async { [self] in
+      var last = Date.distantPast
+      var report = ""
+      let result = Result {
+        try SplitSFX.create(
+          target: path, switches: switches, sources: paths, cwd: base, password: password,
+          engine: engine, generation: generation
+        ) { part in
+          report = String((report + part).suffix(65536))
+          if Date().timeIntervalSince(last) > 0.12 {
+            last = Date()
+            let snapshot = String(report.suffix(8192))
+            DispatchQueue.main.async { self.status = snapshot }
+          }
+        }
+      }
+      let summary = report
+      DispatchQueue.main.async { [self] in
+        busy = false
+        status = ""
+        lastOperationLog = summary
+        switch result {
+        case .success(let files): completed(files)
+        case .failure(EngineError.cancelled): break
+        case .failure(let error): show(error.localizedDescription)
+        }
+      }
+    }
+    return true
+  }
   func compress(_ path: String, _ switches: [String], _ pw: String) {
     sheet = nil
     guard let first = incoming.first else { return }
@@ -652,6 +729,12 @@ final class Panel: ObservableObject {
     let paths =
       absolute
       ? incoming : incoming.map { parent($0) == base ? "./" + url($0).lastPathComponent : $0 }
+    if createVolumesIfNeeded(
+      path: path, switches: switches, paths: paths, base: base, password: pw,
+      completed: { [self] _ in changed() })
+    {
+      return
+    }
     let update = switches.contains(where: { $0.hasPrefix("-u") }) ? [] : ["-up1q1r2x2y2z2w2"]
     let args = ["a", "-bsp1", "-spd"] + update + switches + ["--", path] + paths
     guard fm.fileExists(atPath: path) else {
@@ -745,7 +828,7 @@ final class Panel: ObservableObject {
         confirm: true) != nil
     else { return }
     if inside {
-      run(["d", "-spd", "--", archive] + names, password) { [self] _, _ in changed() }
+      archiveDelete(names, password: password)
     } else {
       do {
         for e in selected {
@@ -803,7 +886,7 @@ final class Panel: ObservableObject {
           tr("Extracted to") + " " + to + "\n"
             + tr("Delete the selected entries from the archive?"), confirm: true) != nil
       else { return }
-      run(["d", "-spd", "--", archive] + ids, pw) { [self] _, _ in changed() }
+      archiveDelete(ids, password: pw)
     }
   }
 
@@ -822,80 +905,37 @@ final class Panel: ObservableObject {
     sheet = nil
     let picked = inputs ?? selected
     guard !inside, !busy, !loading, !picked.isEmpty, dest.hasPrefix("/") else { return }
-    let directoryTarget = dest.hasSuffix("/") || picked.count > 1 || url(dest).hasDirectoryPath
     let generation = engine.generation
     busy = true
     mayPause = false
     status = ""
     operation = tr(move ? "Moving" : "Copying")
     let respond = overwriteResponse
+    let paths = picked.map(\.id)
     DispatchQueue.global(qos: .userInitiated).async { [self] in
-      do {
-        let targetDirectory = directoryTarget ? dest : parent(dest)
-        try fm.createDirectory(atPath: targetDirectory, withIntermediateDirectories: true)
-        var policy: String?
-        for e in picked {
-          try engine.checkCancellation(generation)
-          let src = url(e.id)
-          var to =
-            directoryTarget ? url(dest).appendingPathComponent(src.lastPathComponent) : url(dest)
-          DispatchQueue.main.async { self.status = e.name }
-          var replace = false
-          if fm.fileExists(atPath: to.path) {
-            let answer = policy ?? DispatchQueue.main.sync { respond(e.id + "\n→ " + to.path) }
-            if ["s", "a", "u"].contains(answer) { policy = answer }
-            switch answer {
-            case "n", "s": continue
-            case "a", "y":
-              let original = try fm.attributesOfItem(atPath: src.path)
-              let existing = try fm.attributesOfItem(atPath: to.path)
-              guard original[.type] as? FileAttributeType == .typeRegular,
-                existing[.type] as? FileAttributeType == .typeRegular,
-                !(original[.systemNumber] as? NSNumber == existing[.systemNumber] as? NSNumber
-                  && original[.systemFileNumber] as? NSNumber == existing[.systemFileNumber]
-                    as? NSNumber)
-              else { throw CocoaError(.fileWriteFileExists) }
-              replace = true
-            case "u":
-              let stem = to.deletingPathExtension().lastPathComponent
-              let ext = to.pathExtension.isEmpty ? "" : "." + to.pathExtension
-              var n = 1
-              repeat {
-                to = to.deletingLastPathComponent().appendingPathComponent(stem + "_\(n)" + ext)
-                n += 1
-              } while fm.fileExists(atPath: to.path)
-            default: throw EngineError.cancelled
+      var last = Date.distantPast
+      let result = Result {
+        try TreeTransfer.run(
+          sources: paths, destination: dest, move: move,
+          check: { try engine.checkCancellation(generation) },
+          conflict: { prompt in
+            DispatchQueue.main.sync { engine.generation == generation ? respond(prompt) : "q" }
+          },
+          progress: { name in
+            if Date().timeIntervalSince(last) > 0.1 {
+              last = Date()
+              DispatchQueue.main.async { self.status = name }
             }
-          }
-          if e.folder {
-            var relationship = FileManager.URLRelationship.other
-            try fm.getRelationship(
-              &relationship, ofDirectoryAt: src.resolvingSymlinksInPath(),
-              toItemAt: to.deletingLastPathComponent().resolvingSymlinksInPath())
-            guard relationship == .other else { throw CocoaError(.fileWriteInvalidFileName) }
-          }
-          try engine.checkCancellation(generation)
-          if replace {
-            let stage = to.deletingLastPathComponent().appendingPathComponent(
-              ".7zip-copy-" + UUID().uuidString)
-            defer { try? fm.removeItem(at: stage) }
-            try fm.copyItem(at: src, to: stage)
-            try engine.checkCancellation(generation)
-            _ = try fm.replaceItemAt(to, withItemAt: stage, options: .usingNewMetadataOnly)
-            if move { try fm.trashItem(at: src, resultingItemURL: nil) }
-          } else if move {
-            try fm.moveItem(at: src, to: to)
-          } else {
-            try fm.copyItem(at: src, to: to)
-          }
-        }
-      } catch EngineError.cancelled {} catch {
-        DispatchQueue.main.async { self.show(error.localizedDescription) }
+          })
       }
-      DispatchQueue.main.async {
-        self.status = ""
-        self.busy = false
-        self.changed()
+      DispatchQueue.main.async { [self] in
+        busy = false
+        status = ""
+        switch result {
+        case .success, .failure(EngineError.cancelled): changed()
+        case .failure(let error as CocoaError) where error.code == .userCancelled: changed()
+        case .failure(let error): show(error.localizedDescription)
+        }
       }
     }
   }
@@ -940,9 +980,7 @@ final class Panel: ObservableObject {
             message(tr("File already exists"))
             return
           }
-          run(["rn", "-spd", "--", archive, old.id, newID], password) { [self] _, _ in
-            changed()
-          }
+          archiveRename(old.id, newID)
           return
         }
         try fm.moveItem(atPath: old.id, toPath: child(parent(old.id), name))

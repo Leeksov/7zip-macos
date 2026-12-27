@@ -45,7 +45,7 @@ struct AboutDialog: View {
   }
 
   private var license: String {
-    ["License", "copying", "unRarLicense", "CREDITS"].compactMap { file in
+    ["License", "SFX-NOTICE", "Windows-License", "copying", "unRarLicense", "CREDITS"].compactMap { file in
       Bundle.main.url(forResource: file, withExtension: "txt")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
     }.joined(separator: "\n\n")

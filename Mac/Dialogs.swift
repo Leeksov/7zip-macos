@@ -1,6 +1,6 @@
 import AppKit
+import CryptoKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 // A volume sequence assigns a size to each part. 7zz repeats the last size.
 // Normalize binary suffixes to bytes so the UI and engine use the same units.
@@ -81,7 +81,7 @@ enum DialogCodec {
   }
 }
 
-private enum ArchiveInput {
+enum ArchiveInput {
   static func isDirectory(_ path: String) -> Bool {
     var directory: ObjCBool = false
     return FileManager.default.fileExists(atPath: path, isDirectory: &directory)
@@ -93,19 +93,29 @@ private enum ArchiveInput {
       && value.rangeOfCharacter(from: .newlines) == nil
   }
 
-  // Check that the selected module is a Windows PE file. 7zz reads it as data.
-  static func isWindowsModule(_ url: URL) -> Bool {
-    guard url.lastPathComponent.lowercased() == "7z.sfx",
-      (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
-      let handle = try? FileHandle(forReadingFrom: url)
-    else { return false }
-    defer { try? handle.close() }
-    guard let header = try? handle.read(upToCount: 64), header.count == 64,
-      header.starts(with: [0x4d, 0x5a])
-    else { return false }
-    let offset = header.suffix(4).reversed().reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
-    guard offset >= 64, (try? handle.seek(toOffset: offset)) != nil else { return false }
-    return (try? handle.read(upToCount: 4)) == Data([0x50, 0x45, 0, 0])
+  // Archive output data only. This module is never launched by the macOS app.
+  static func bundledModule(in bundle: Bundle = .main) -> URL? {
+    guard let module = bundle.url(forResource: "7z", withExtension: "sfx"),
+      let properties = try? module.resourceValues(forKeys: [
+        .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey,
+      ]),
+      properties.isRegularFile == true, properties.isSymbolicLink != true,
+      properties.fileSize == 214016,
+      let bytes = try? Data(contentsOf: module)
+    else { return nil }
+    let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    guard digest == "73af2700392aa92bc9342ae63844dfeed157d8d68bd356326a9bddb5e9e312d7" else {
+      return nil
+    }
+    return module
+  }
+  static func sfxPath(_ path: String, enabled: Bool) -> String {
+    let source = path as NSString
+    let ext = source.pathExtension.lowercased()
+    if enabled {
+      return ext == "exe" ? path : (ext == "7z" ? source.deletingPathExtension : path) + ".exe"
+    }
+    return ext == "exe" ? source.deletingPathExtension + ".7z" : path
   }
 }
 
@@ -552,12 +562,10 @@ struct AddDialog: View {
     _headers = State(initialValue: UserDefaults.standard.bool(forKey: "archive.encryptNames"))
   }
 
-  private func chooseModule() {
-    let picker = NSOpenPanel()
-    picker.message = tr("Select the original Windows 7-Zip module (7z.sfx).")
-    picker.allowedContentTypes = [UTType(filenameExtension: "sfx") ?? .data]
-    guard picker.runModal() == .OK, let url = picker.url else { return }
-    guard ArchiveInput.isWindowsModule(url) else { return fail(picker.message ?? "") }
+  private func enableModule() {
+    guard let url = ArchiveInput.bundledModule() else {
+      return fail(tr("The bundled 7z.sfx is missing or damaged. Reinstall 7-Zip."))
+    }
     module = url
     if !Self.sfxMethods.contains(method) {
       method = "LZMA2"
@@ -565,17 +573,12 @@ struct AddDialog: View {
       word = 0
     }
     update = ""
-    if (path as NSString).pathExtension.lowercased() == "7z" {
-      path = (path as NSString).deletingPathExtension
-    }
-    if (path as NSString).pathExtension.lowercased() != "exe" { path += ".exe" }
+    path = ArchiveInput.sfxPath(path, enabled: true)
   }
 
   private func disableModule() {
     module = nil
-    if (path as NSString).pathExtension.lowercased() == "exe" {
-      path = (path as NSString).deletingPathExtension + ".7z"
-    }
+    path = ArchiveInput.sfxPath(path, enabled: false)
   }
 
   private var sfxControls: some View {
@@ -585,16 +588,13 @@ struct AddDialog: View {
         isOn: Binding(
           get: { sfx },
           set: { enabled in
-            if enabled { chooseModule() } else { disableModule() }
+            if enabled { enableModule() } else { disableModule() }
           }))
       Spacer()
-      if let module {
-        Button("7z.sfx…", action: chooseModule).help(module.path)
-      } else {
-        Text("Windows").foregroundStyle(.secondary)
-      }
-    }.disabled(format != "7z" || !volume.isEmpty)
-      .help(tr("Select the original Windows 7-Zip module (7z.sfx)."))
+      Text("Windows").foregroundStyle(.secondary)
+    }
+    .disabled(format != "7z")
+    .help(tr("Create a Windows .exe with the built-in 7z.sfx module."))
   }
 
   private static let formats = ["7z", "zip", "tar", "wim", "xz", "gzip", "bzip2", "hash"]
@@ -763,8 +763,12 @@ struct AddDialog: View {
       return fail(tr("Select one regular file for this archive format."))
     }
     if sfx, let module {
-      guard ArchiveInput.isWindowsModule(module) else {
-        return fail(tr("Select the original Windows 7-Zip module (7z.sfx)."))
+      guard ArchiveInput.bundledModule() == module, Self.sfxMethods.contains(method)
+      else {
+        return fail(tr("The bundled 7z.sfx is missing or damaged. Reinstall 7-Zip."))
+      }
+      guard volume.isEmpty || !delete else {
+        return fail(tr("Disable deletion of source files before creating a split SFX archive."))
       }
       guard targetURL.pathExtension.lowercased() == "exe",
         !FileManager.default.fileExists(atPath: target)
@@ -795,7 +799,9 @@ struct AddDialog: View {
     if format == "hash", FileManager.default.fileExists(atPath: target) {
       return fail(tr("Choose a new checksum file."))
     }
-    if !extra.allSatisfy({ !$0.hasPrefix("-") && !$0.hasPrefix("@") && !$0.utf8.contains(0) }) {
+    if !sfx
+      && !extra.allSatisfy({ !$0.hasPrefix("-") && !$0.hasPrefix("@") && !$0.utf8.contains(0) })
+    {
       return fail(tr("Enter method options without -m, e.g. fb=64."))
     }
     if let last = parts.last, last < 102400 { tinyVolume = true } else { confirmDeletion() }
@@ -853,7 +859,7 @@ struct AddDialog: View {
       if format == "7z" && headers { switches.append("-mhe=on") }
       if format == "zip" { switches.append("-mem=" + encryption) }
     }
-    switches += extra.map { "-m" + $0 }
+    if !sfx { switches += extra.map { "-m" + $0 } }
     let target = (path as NSString).expandingTildeInPath
     DestinationHistory.add.remember((target as NSString).deletingLastPathComponent)
     CompressionOptions(
@@ -986,10 +992,14 @@ struct AddDialog: View {
             Button(size) { volumes = size }
           }
         }.menuStyle(.borderlessButton).buttonStyle(.plain).frame(width: 26)
-      }.disabled(sfx || format == "hash").help(
+      }.disabled(format == "hash").help(
         tr("Separate sizes with spaces. The final size repeats."))
       Text(tr("Parameters:"))
-      TextField(tr("e.g. mc=32"), text: $parameters)
+      if sfx {
+        TextField(tr("Managed by 7z.sfx"), text: .constant("")).disabled(true)
+      } else {
+        TextField(tr("e.g. mc=32"), text: $parameters)
+      }
       Button(tr("Options…")) { options = true }.popover(isPresented: $options) { advanced }
     }.frame(width: 330)
   }

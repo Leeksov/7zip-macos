@@ -1,5 +1,67 @@
 import SwiftUI
 
+enum ArchiveEditAction {
+  case update
+  case delete([String])
+  case rename(String, String)
+
+  var title: String {
+    switch self {
+    case .update: return tr("Updating")
+    case .delete: return tr("Deleting")
+    case .rename: return tr("Renaming")
+    }
+  }
+
+  /// ZIPs may contain directory prefixes without separate directory records.
+  /// Require an exact change to the requested subtree, including literal * and ?.
+  func expectedPaths(_ original: Set<String>) throws -> Set<String>? {
+    switch self {
+    case .update: return nil
+    case .delete(let ids):
+      let roots = Set(ids)
+      guard !roots.isEmpty, roots.allSatisfy(ArchiveUpdate.valid) else {
+        throw CocoaError(.fileWriteInvalidFileName)
+      }
+      var removed = Set<String>()
+      var result = Set<String>()
+      for id in original {
+        if roots.contains(id) { removed.insert(id) }
+        var drop = roots.contains(id)
+        for slash in id.indices where id[slash] == "/" {
+          let prefix = String(id[..<slash])
+          if roots.contains(prefix) {
+            removed.insert(prefix)
+            drop = true
+          }
+        }
+        if !drop { result.insert(id) }
+      }
+      guard removed == roots else { throw CocoaError(.fileNoSuchFile) }
+      return result
+    case .rename(let from, let to):
+      guard ArchiveUpdate.valid(from), ArchiveUpdate.valid(to), from != to,
+        !to.hasPrefix(from + "/")
+      else { throw CocoaError(.fileWriteInvalidFileName) }
+      guard !original.contains(where: { $0 == to || $0.hasPrefix(to + "/") }) else {
+        throw CocoaError(.fileWriteFileExists)
+      }
+      var result = Set<String>()
+      var changed = false
+      for id in original {
+        if id == from || id.hasPrefix(from + "/") {
+          result.insert(to + id.dropFirst(from.count))
+          changed = true
+        } else {
+          result.insert(id)
+        }
+      }
+      guard changed else { throw CocoaError(.fileNoSuchFile) }
+      return result
+    }
+  }
+}
+
 struct ArchiveUpdate {
   let path: String
   let sources: [(String, String)]
@@ -7,6 +69,12 @@ struct ArchiveUpdate {
   let encryptedHeaders: Bool
   let engine: Engine
   var format: String? = nil
+  var action: ArchiveEditAction = .update
+
+  static func valid(_ id: String) -> Bool {
+    !id.components(separatedBy: "/").contains(where: { ["", ".", ".."].contains($0) })
+      && !id.contains("\\") && !id.utf8.contains(0) && id.rangeOfCharacter(from: .newlines) == nil
+  }
 
   // Keep the original in place until the new archive passes its integrity test.
   func commit(generation: UInt64? = nil, _ progress: @escaping (String) -> Void) throws {
@@ -16,7 +84,8 @@ struct ArchiveUpdate {
     let typeSwitch = format.map { ["-t" + $0] } ?? []
     let original = url(path)
     let before = try fm.attributesOfItem(atPath: path)
-    guard before[.type] as? FileAttributeType == .typeRegular, !sources.isEmpty else {
+    if case .update = action, sources.isEmpty { throw CocoaError(.fileWriteInvalidFileName) }
+    guard before[.type] as? FileAttributeType == .typeRegular else {
       throw CocoaError(.fileWriteNoPermission)
     }
     let work = url(parent(path)).appendingPathComponent(".7zip-" + UUID().uuidString)
@@ -30,10 +99,9 @@ struct ArchiveUpdate {
     var pending = [(URL, URL)]()
     for (src, id) in sources {
       try engine.checkCancellation(start)
-      let parts = id.components(separatedBy: "/")
-      guard !parts.contains(where: { ["", ".", ".."].contains($0) }), !id.contains("\\"),
-        !src.utf8.contains(0), !id.utf8.contains(0), id.rangeOfCharacter(from: .newlines) == nil
-      else { throw CocoaError(.fileWriteInvalidFileName) }
+      guard Self.valid(id), !src.utf8.contains(0) else {
+        throw CocoaError(.fileWriteInvalidFileName)
+      }
       let source = url(src)
       let target = staging.appendingPathComponent(id)
       let type = try fm.attributesOfItem(atPath: src)[.type] as? FileAttributeType
@@ -55,34 +123,107 @@ struct ArchiveUpdate {
     let copy = output.appendingPathComponent(original.lastPathComponent)
     try engine.checkCancellation(start)
     try fm.copyItem(at: original, to: copy)
-    if !password.isEmpty {
-      _ = try engine.run(
-        ["t", "-bsp1", "-spd"] + typeSwitch + ["--", copy.path], cwd: staging.path,
-        password: password,
-        generation: start,
-        progress: progress)
+    func run(_ options: [String], _ ids: [String] = [], quiet: Bool = false) throws -> String {
+      let args = options + typeSwitch + ["--", copy.path] + ids
+      return try engine.run(
+        args, cwd: staging.path, password: password, generation: start,
+        progress: quiet ? { _ in } : progress)
     }
-    for (source, target) in pending {
-      try engine.checkCancellation(start)
-      try fm.copyItem(at: source, to: target)
+    func inventory() throws -> [String: Entry] {
+      let output = try run(["l", "-ba", "-slt", "-spd", "-sccUTF-8"], quiet: true)
+      let listing = Entry.listing(output)
+      guard !listing.duplicates else { throw CocoaError(.fileWriteFileExists) }
+      return Dictionary(uniqueKeysWithValues: listing.entries.map { ($0.id, $0) })
     }
-    let members = sources.map { $0.1 }
-    var flags = ["u", "-up1q1r2x2y2z2w2", "-spd", "-bsp1", "-snl"] + typeSwitch
-    if !password.isEmpty {
-      if (format ?? original.pathExtension.lowercased()) == "zip" { flags.append("-mem=AES256") }
-      if encryptedHeaders && (format ?? original.pathExtension.lowercased()) == "7z" {
-        flags.append("-mhe=on")
+    let initial = try inventory()
+    let expected = try action.expectedPaths(Set(initial.keys))
+    if password.isEmpty && initial.values.contains(where: { $0.metadata["Encrypted"] == "+" }) {
+      throw EngineError.passwordRequired
+    }
+    // Read every input stream before an edit, even the ones about to be deleted.
+    _ = try run(["t", "-bsp1", "-spd"])
+    var flags = ["-spd", "-bsp1"]
+    let kind = format ?? original.pathExtension.lowercased()
+    if encryptedHeaders && !password.isEmpty && kind == "7z" { flags.append("-mhe=on") }
+    switch action {
+    case .update:
+      for (source, target) in pending {
+        try engine.checkCancellation(start)
+        try fm.copyItem(at: source, to: target)
+      }
+      if !password.isEmpty && kind == "zip" { flags.append("-mem=AES256") }
+      _ = try run(["u", "-up1q1r2x2y2z2w2", "-snl"] + flags, sources.map { $0.1 })
+    case .delete(let ids):
+      _ = try run(["d"] + flags, ids)
+    case .rename(let from, let to):
+      _ = try run(["rn"] + flags, [from, to])
+    }
+    _ = try run(["t", "-bsp1", "-spd"])
+    let updated = try inventory()
+    if let expected {
+      guard expected == Set(updated.keys) else { throw CocoaError(.fileWriteUnknown) }
+    } else {
+      guard Set(initial.keys).isSubset(of: Set(updated.keys)) else {
+        throw CocoaError(.fileWriteUnknown)
+      }
+      // Validate every staged descendant, not only the top-level folders. The
+      // staging directory also contains synthetic parents for nested paths.
+      var scanError: Error?
+      guard
+        let scan = fm.enumerator(
+          at: staging,
+          includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey],
+          errorHandler: { _, error in
+            scanError = error
+            return false
+          })
+      else { throw CocoaError(.fileReadNoPermission) }
+      var checked = Set<String>()
+      for case let file as URL in scan {
+        try engine.checkCancellation(start)
+        let id = file.pathComponents.suffix(scan.level).joined(separator: "/")
+        checked.insert(id)
+        let values = try file.resourceValues(forKeys: [
+          .fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey,
+        ])
+        if values.isRegularFile == true {
+          guard let item = updated[id], !item.folder, let size = values.fileSize,
+            item.size == Int64(size)
+          else { throw CocoaError(.fileWriteUnknown) }
+        } else if values.isSymbolicLink == true {
+          guard updated[id] != nil else { throw CocoaError(.fileWriteUnknown) }
+        } else if updated[id] == nil && !updated.keys.contains(where: { $0.hasPrefix(id + "/") }) {
+          throw CocoaError(.fileWriteUnknown)
+        }
+      }
+      if let scanError { throw scanError }
+      guard sources.allSatisfy({ checked.contains($0.1) }) else {
+        throw CocoaError(.fileWriteUnknown)
       }
     }
-    _ = try engine.run(
-      flags + ["--", copy.path] + members, cwd: staging.path, password: password, generation: start,
-      progress: progress
-    )
-    _ = try engine.run(
-      ["t", "-bsp1", "-spd"] + typeSwitch + ["--", copy.path], cwd: staging.path,
-      password: password,
-      generation: start,
-      progress: progress)
+    for old in initial.values {
+      var target = old.id
+      if case .rename(let from, let to) = action, old.id == from || old.id.hasPrefix(from + "/") {
+        target = to + old.id.dropFirst(from.count)
+      }
+      guard let new = updated[target] else { continue }
+      if old.metadata["Encrypted"] == "+" && new.metadata["Encrypted"] != "+" {
+        throw CocoaError(.fileWriteUnknown)
+      }
+      if expected != nil && (new.size != old.size || new.crc != old.crc || new.folder != old.folder)
+      {
+        throw CocoaError(.fileWriteUnknown)
+      }
+    }
+    if encryptedHeaders && kind == "7z" && !updated.isEmpty {
+      // The payload test alone cannot detect accidental exposure of encrypted filenames.
+      do {
+        _ = try engine.run(
+          ["l", "-ba", "-slt"] + typeSwitch + ["--", copy.path], cwd: staging.path, password: "",
+          generation: start, progress: { _ in })
+        throw CocoaError(.fileWriteUnknown)
+      } catch EngineError.passwordRequired {}
+    }
     let after = try fm.attributesOfItem(atPath: path)
     for key in [
       FileAttributeKey.systemNumber, .systemFileNumber, .modificationDate, .size, .posixPermissions,
@@ -107,7 +248,9 @@ extension Panel {
     guard panel.runModal() == .OK, let path = panel.url?.path else { return }
     updateArchive([(path, entry.id)])
   }
-  func updateArchive(_ pairs: [(String, String)], confirm: Bool = true) {
+  func updateArchive(
+    _ pairs: [(String, String)], confirm: Bool = true, onSuccess: (() -> Void)? = nil
+  ) {
     guard !busy, !pairs.isEmpty, inside, requireWritable() else { return }
     let targets = Set(pairs.map { $0.1 })
     // ZIPs can omit directory records. Include children in overwrite prompts
@@ -126,39 +269,68 @@ extension Panel {
     {
       return
     }
-    var pw = password
+    performEdit(.update, sources: pairs, key: password, onSuccess: onSuccess)
+  }
+
+  func archiveRename(_ from: String, _ to: String) {
+    performEdit(.rename(from, to), sources: [], key: password)
+  }
+
+  func archiveDelete(_ ids: [String], password: String) {
+    performEdit(.delete(ids), sources: [], key: password)
+  }
+
+  private func performEdit(
+    _ action: ArchiveEditAction, sources pairs: [(String, String)], key: String,
+    onSuccess: (() -> Void)? = nil
+  ) {
+    guard !busy, !loading, inside, requireWritable() else { return }
+    var pw = key
     if encrypted && pw.isEmpty {
       guard let new = ask(tr("Enter password"), secret: true), !new.isEmpty else { return }
       pw = new
     }
     let job = ArchiveUpdate(
       path: archive, sources: pairs, password: pw, encryptedHeaders: encryptedHeaders,
-      engine: engine, format: archiveType)
+      engine: engine, format: archiveType, action: action)
     mayPause = true
     let generation = engine.generation
-    operation = tr("Updating")
+    operation = action.title
     busy = true
     status = operation
     DispatchQueue.global(qos: .userInitiated).async { [self] in
       var last = Date.distantPast
+      var log = ""
       let result = Result {
         try job.commit(generation: generation) { chunk in
+          log.append(chunk)
+          if log.utf8.count > 65536 {
+            log = String(decoding: log.utf8.suffix(65536), as: UTF8.self)
+          }
           if Date().timeIntervalSince(last) > 0.15 {
             last = Date()
-            DispatchQueue.main.async {
-              self.status = String(chunk.suffix(160)).replacingOccurrences(of: "\u{8}", with: "")
-            }
+            let snapshot = String(log.suffix(8192))
+            DispatchQueue.main.async { self.status = snapshot }
           }
         }
       }
+      let completedLog = log
       DispatchQueue.main.async { [self] in
         busy = false
         status = ""
+        lastOperationLog = completedLog
         switch result {
         case .success:
           password = job.password
+          // The completion may depend on the peer's current selection. Refreshing
+          // that panel before the callback could clear it or start another job.
+          onSuccess?()
           changed()
         case .failure(EngineError.cancelled): break
+        case .failure(EngineError.wrongPassword(_)), .failure(EngineError.passwordRequired):
+          if let next = ask(tr("Incorrect password. Try again."), secret: true), !next.isEmpty {
+            performEdit(action, sources: pairs, key: next, onSuccess: onSuccess)
+          }
         case .failure(let e): show(e.localizedDescription)
         }
       }
@@ -191,6 +363,7 @@ extension Panel {
       guard
         (try? fm.attributesOfItem(atPath: editorPath)[.type] as? FileAttributeType) == .typeRegular
       else { return }
+      if edit { trackEdits(at: editorPath) }
       if ToolPreferences.open(edit ? "editor" : "viewer", paths: [editorPath]) {
         if edit
           && ask(
@@ -206,6 +379,13 @@ extension Panel {
   }
   func saveEdit() {
     sheet = nil
-    if inside { updateArchive([(editorPath, editID)], confirm: false) } else { changed() }
+    if inside {
+      let edited = editorPath
+      updateArchive([(edited, editID)], confirm: false) { [weak self] in
+        self?.forgetEdits(at: edited)
+      }
+    } else {
+      changed()
+    }
   }
 }

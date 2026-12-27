@@ -6,3 +6,6 @@ CPP/** linguist-vendored
 DOC/** linguist-vendored
 Mac/Languages/*.lproj/** linguist-generated
 Mac/Languages/Source/Lang/** linguist-vendored
+
+Mac/SFX/7z.sfx binary
+Mac/SFX/Windows-License.txt -text -diff
