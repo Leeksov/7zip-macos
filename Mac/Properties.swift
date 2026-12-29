@@ -211,6 +211,7 @@ private struct PropertyRequest {
 }
 
 struct PropertiesDialog: View {
+  @AppStorage("macOS27Style") private var modern = false
   @ObservedObject var panel: Panel
   @Environment(\.dismiss) private var dismiss
   @State private var rows = [PropertyRow]()
@@ -227,16 +228,58 @@ struct PropertiesDialog: View {
     NSPasteboard.general.setString(text, forType: .string)
   }
 
+  private var summary: some View {
+    let count = panel.selection.count
+    let single = count == 1 ? panel.selected.first : nil
+    let title =
+      single?.name
+      ?? (count == 0
+        ? (panel.inside ? panel.archive : panel.directory)
+        : tr("{0} object(s) selected").replacingOccurrences(of: "{0}", with: count.formatted()))
+    let location = panel.inside ? panel.archive : panel.directory
+    return HStack(spacing: 12) {
+      Image(
+        systemName: single?.folder == true
+          ? "folder.fill"
+          : count > 1
+            ? "doc.on.doc.fill" : single == nil && panel.inside ? "doc.zipper" : "doc.fill"
+      )
+      .font(.system(size: 25)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.accentColor)
+      .frame(width: 42, height: 42)
+      .background(Color.accentColor.opacity(0.11), in: RoundedRectangle(cornerRadius: 11))
+      VStack(alignment: .leading, spacing: 3) {
+        Text(verbatim: title).font(.headline)
+        if title != location { Text(verbatim: location).font(.callout).foregroundStyle(.secondary) }
+      }.lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+      Spacer(minLength: 0)
+    }
+  }
+
   var body: some View {
-    VStack(spacing: 9) {
+    VStack(spacing: modern ? 14 : 9) {
+      if modern { summary }
       Table(rows, selection: $selection) {
-        TableColumn(tr("Property"), value: \.key).width(min: 110, ideal: 155, max: 225)
+        TableColumn(tr("Property")) { row in
+          if modern {
+            Text(verbatim: row.key).fontWeight(.medium).foregroundStyle(.secondary)
+          } else {
+            Text(verbatim: row.key)
+          }
+        }.width(min: 110, ideal: modern ? 176 : 155, max: 225)
         TableColumn(tr("Value")) { row in
           Text(verbatim: row.value).lineLimit(1).truncationMode(.middle).help(row.value)
         }
       }
-      .tableStyle(.inset(alternatesRowBackgrounds: false))
-      .environment(\.defaultMinListRowHeight, 19)
+      .tableStyle(.inset(alternatesRowBackgrounds: modern))
+      .environment(\.defaultMinListRowHeight, modern ? 28 : 19)
+      .clipShape(RoundedRectangle(cornerRadius: modern ? 12 : 0, style: .continuous))
+      .overlay {
+        if modern {
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(.primary.opacity(0.09))
+            .allowsHitTesting(false)
+        }
+      }
       .overlay { if loading { ProgressView() } }
       .onCopyCommand {
         rows.filter { selection.contains($0.id) }.map {
@@ -251,7 +294,9 @@ struct PropertiesDialog: View {
         Button(tr(loading ? "Cancel" : "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
       }
     }
-    .frame(width: 560, height: 390).modifier(DialogWindow(title: tr("Properties")))
+    .frame(width: modern ? 620 : 560, height: modern ? 476 : 390).modifier(
+      DialogWindow(title: tr("Properties"))
+    )
     .task {
       let request = PropertyRequest(
         selected: panel.selected, directory: panel.directory, archive: panel.archive,

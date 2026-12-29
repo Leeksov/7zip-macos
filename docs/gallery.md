@@ -2,9 +2,19 @@
 
 # Screenshot gallery
 
-[Browse](#browse) · [Archive dialogs](#archive-dialogs) · [Edit and inspect](#edit-and-inspect) · [Benchmark](#benchmark) · [Options](#options) · [Help](#offline-help)
+[macOS 27 style](#macos-27-style) · [Browse](#browse) · [Archive dialogs](#archive-dialogs) · [Edit and inspect](#edit-and-inspect) · [Benchmark](#benchmark) · [Options](#options) · [Help](#offline-help)
 
 The English views below were rendered with the app’s native macOS components using sample paths and data. Select an image to see it at full resolution.
+
+## macOS 27 style
+
+The optional [macOS 27 style](guide.md#appearance) uses a glass toolbar, a collapsible sidebar and interactive path segments. These sample windows show the same archive with both color schemes.
+
+| Light | Dark |
+| --- | --- |
+| [![macOS 27 style in light mode](images/macos27-light.png)](images/macos27-light.png) | [![macOS 27 style in dark mode](images/macos27-dark.png)](images/macos27-dark.png) |
+
+<p align="center"><a href="images/macos27-settings.png"><img alt="macOS 27 style toggle and appearance choices" width="600" src="images/macos27-settings.png"></a></p>
 
 ## Browse
 

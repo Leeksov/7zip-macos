@@ -12,7 +12,59 @@ struct LocationBar: View {
   let active: Bool
   let activate: () -> Void
 
+  @AppStorage("macOS27Style") private var modern = false
+  @State private var editing = false
+
   var body: some View {
+    if modern {
+      HStack(spacing: 5) {
+        navigationButton("chevron.up", "Up One Level", panel.up)
+          .disabled(!panel.inside && panel.directory == "/")
+        AddressControl(owner: self, editState: $editing)
+          .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
+          .overlay {
+            if !editing {
+              LocationTrail(panel: panel, activate: activate)
+                .padding(.trailing, 24)
+            }
+          }
+          .padding(.leading, 9).padding(.trailing, 6)
+          .frame(height: 32)
+          .modifier(PathMaterial())
+          .overlay {
+            Capsule().strokeBorder(
+              editing
+                ? Color.accentColor.opacity(0.74) : Color.primary.opacity(active ? 0.11 : 0.055),
+              lineWidth: editing ? 1.5 : 0.75
+            ).allowsHitTesting(false)
+          }
+          .clipShape(Capsule())
+        navigationButton("arrow.clockwise", "Refresh", panel.refresh)
+      }
+      .frame(height: 36)
+      .disabled(panel.busy || panel.loading)
+      .onDisappear { editing = false }
+    } else {
+      classic
+    }
+  }
+
+  private func navigationButton(_ symbol: String, _ label: String, _ action: @escaping () -> Void)
+    -> some View
+  {
+    Button {
+      activate()
+      action()
+    } label: {
+      Image(systemName: symbol)
+        .font(.system(size: 13, weight: .semibold))
+        .frame(width: 30, height: 30)
+    }
+    .buttonStyle(PathButtonStyle())
+    .help(tr(label)).accessibilityLabel(tr(label))
+  }
+
+  private var classic: some View {
     HStack(spacing: 3) {
       Button {
         activate()
@@ -41,8 +93,175 @@ struct LocationBar: View {
   }
 }
 
+private struct PathMaterial: ViewModifier {
+  @Environment(\.accessibilityReduceTransparency) private var opaque
+
+  func body(content: Content) -> some View {
+    if opaque {
+      content.background(Color(nsColor: .textBackgroundColor), in: Capsule())
+    } else {
+      #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+          content.background { Capsule().fill(.clear).glassEffect(.regular, in: Capsule()) }
+        } else {
+          content.background(.regularMaterial, in: Capsule())
+        }
+      #else
+        content.background(.regularMaterial, in: Capsule())
+      #endif
+    }
+  }
+}
+
+private struct PathButtonStyle: ButtonStyle {
+  @State private var hovered = false
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.contentShape(Capsule())
+      .background(
+        Color.primary.opacity(configuration.isPressed ? 0.15 : hovered ? 0.08 : 0), in: Capsule()
+      )
+      .onHover { hovered = $0 }
+  }
+}
+
+private struct LocationTrail: View {
+  @ObservedObject var panel: Panel
+  let activate: () -> Void
+
+  private struct Segment: Identifiable {
+    let title: String
+    let icon: String
+    let id: String
+  }
+
+  private var segments: [Segment] {
+    var parts = [Segment(title: "/", icon: "internaldrive", id: "/")]
+    let home = NSHomeDirectory()
+    if panel.inside && !panel.stack.isEmpty {
+      // A nested archive lives in a temporary directory. Do not expose that
+      // directory as an ancestor or bypass Panel.up()'s write-back prompt.
+      parts = [
+        Segment(
+          title: (panel.archive as NSString).lastPathComponent,
+          icon: "archivebox.fill", id: panel.archive)
+      ]
+    } else {
+      var directory = ""
+      for component in panel.directory.split(separator: "/") {
+        directory += "/" + component
+        let image: String
+        switch directory {
+        case home: image = "house.fill"
+        case home + "/Downloads": image = "arrow.down.circle.fill"
+        case home + "/Documents": image = "doc.fill"
+        case home + "/Desktop": image = "desktopcomputer"
+        case "/Applications": image = "square.grid.2x2.fill"
+        case "/Volumes": image = "externaldrive.fill"
+        default: image = "folder.fill"
+        }
+        parts.append(Segment(title: String(component), icon: image, id: directory))
+      }
+      if panel.inside {
+        parts.append(
+          Segment(
+            title: (panel.archive as NSString).lastPathComponent,
+            icon: "archivebox.fill", id: panel.archive))
+      }
+    }
+    if panel.inside {
+      var path = panel.archive + "/"
+      for component in panel.prefix.split(separator: "/") {
+        path += component + "/"
+        parts.append(Segment(title: String(component), icon: "folder.fill", id: path))
+      }
+    }
+    return parts
+  }
+
+  private func edit() {
+    NotificationCenter.default.post(name: .focusLocation, object: panel)
+  }
+
+  private func visit(_ segment: Segment) {
+    activate()
+    if panel.inside && segment.id == panel.archive {
+      panel.display("")
+    } else if panel.inside && segment.id.hasPrefix(panel.archive + "/") {
+      panel.display(String(segment.id.dropFirst(panel.archive.count + 1)))
+    } else {
+      panel.navigate(segment.id)
+    }
+  }
+
+  private var separator: some View {
+    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+      .foregroundStyle(Color.primary.opacity(0.35)).accessibilityHidden(true)
+  }
+
+  private func trail(_ parts: [Segment], count: Int) -> some View {
+    HStack(spacing: 1) {
+      if parts.count > count {
+        Menu {
+          ForEach(parts.dropLast(count).reversed()) { part in
+            Button {
+              visit(part)
+            } label: {
+              Label(part.title, systemImage: part.icon)
+            }
+          }
+        } label: {
+          Image(systemName: "ellipsis").frame(width: 18, height: 21)
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+          .accessibilityLabel(tr("Parent folders"))
+        separator
+      }
+      ForEach(parts.suffix(count)) { part in
+        let current = part.id == parts.last?.id
+        Button {
+          if current { edit() } else { visit(part) }
+        } label: {
+          HStack(spacing: 5) {
+            if current || part.icon != "folder.fill" {
+              Image(systemName: part.icon)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(current ? Color.accentColor : Color.secondary)
+            }
+            if part.id != "/" || current {
+              Text(part.title).lineLimit(1).truncationMode(.middle)
+                .font(.system(size: 12.5, weight: current ? .semibold : .regular))
+                .foregroundStyle(current ? Color.primary : Color.secondary)
+            }
+          }.padding(.horizontal, 5).frame(height: 23)
+        }
+        .buttonStyle(PathButtonStyle())
+        .accessibilityLabel(current ? tr("Address") + " " + part.title : part.title)
+        .help(current ? tr("Address") + " (⌘L)" : part.id)
+        .layoutPriority(current ? 1 : 0)
+        if !current { separator }
+      }
+    }
+  }
+
+  var body: some View {
+    let parts = segments
+    HStack(spacing: 0) {
+      ViewThatFits(in: .horizontal) {
+        if parts.count <= 6 { trail(parts, count: parts.count) }
+        if parts.count > 3 { trail(parts, count: 3) }
+        if parts.count > 2 { trail(parts, count: 2) }
+        trail(parts, count: 1)
+      }.layoutPriority(1)
+      Color.clear.frame(minWidth: 3, maxWidth: .infinity).frame(height: 26)
+        .contentShape(Rectangle()).onTapGesture(perform: edit)
+    }
+    .environment(\.layoutDirection, .leftToRight)
+  }
+}
+
 private struct AddressControl: NSViewRepresentable {
   let owner: LocationBar
+  var editState: Binding<Bool>? = nil
 
   func makeCoordinator() -> Coordinator { Coordinator(owner) }
   func makeNSView(context: Context) -> NSStackView {
@@ -53,7 +272,8 @@ private struct AddressControl: NSViewRepresentable {
     field.focusRingType = .none
     field.usesSingleLineMode = true
     field.lineBreakMode = .byTruncatingMiddle
-    field.font = .systemFont(ofSize: 12)
+    field.font = .systemFont(ofSize: editState == nil ? 12 : 13)
+    field.alphaValue = editState == nil ? 1 : 0
     field.baseWritingDirection = .leftToRight
     field.cell?.isScrollable = true
     field.isAutomaticTextCompletionEnabled = false
@@ -85,6 +305,7 @@ private struct AddressControl: NSViewRepresentable {
   func updateNSView(_ stack: NSStackView, context: Context) {
     let c = context.coordinator
     c.owner = owner
+    c.editState = editState
     let panel = owner.panel
     c.field?.isEnabled = !panel.busy && !panel.loading
     c.button?.isEnabled = !panel.busy && !panel.loading
@@ -98,6 +319,7 @@ private struct AddressControl: NSViewRepresentable {
   final class Coordinator: NSObject, NSTextFieldDelegate {
     var owner: LocationBar
     var current = ""
+    var editState: Binding<Bool>?
     weak var field: NSTextField?
     weak var button: NSButton?
     private var panel: Panel { owner.panel }
@@ -124,15 +346,36 @@ private struct AddressControl: NSViewRepresentable {
         return
       }
       owner.activate()
-      window.makeFirstResponder(field)
-      field.selectText(nil)
+      field.alphaValue = 1
+      if window.makeFirstResponder(field) {
+        field.selectText(nil)
+        showEditor()
+      } else if editState != nil {
+        field.alphaValue = 0
+      }
     }
 
-    func controlTextDidBeginEditing(_ obj: Notification) { owner.activate() }
+    func controlTextDidBeginEditing(_ obj: Notification) {
+      owner.activate()
+      showEditor()
+    }
+
+    private func showEditor() {
+      field?.alphaValue = 1
+      editState?.wrappedValue = true
+    }
+
+    private func showTrail() {
+      if let editState {
+        field?.alphaValue = 0
+        editState.wrappedValue = false
+      }
+    }
     func controlTextDidChange(_ obj: Notification) { completion?.cancel() }
     func controlTextDidEndEditing(_ obj: Notification) {
       completion?.cancel()
       field?.stringValue = current
+      showTrail()
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool
@@ -162,7 +405,10 @@ private struct AddressControl: NSViewRepresentable {
       completion?.cancel()
       field?.currentEditor()?.string = current
       field?.stringValue = current
-      field?.window?.selectNextKeyView(field)
+      if field?.currentEditor() != nil || editState == nil {
+        field?.window?.selectNextKeyView(field)
+      }
+      showTrail()
     }
 
     private func path(_ text: String) -> String {
@@ -286,7 +532,11 @@ private struct AddressControl: NSViewRepresentable {
     }
     private func replace(_ value: String) {
       guard let field else { return }
-      field.window?.makeFirstResponder(field)
+      if field.currentEditor() == nil {
+        field.alphaValue = 1
+        field.window?.makeFirstResponder(field)
+      }
+      showEditor()
       field.stringValue = value
       field.currentEditor()?.string = value
       field.currentEditor()?.selectedRange = NSRange(location: value.utf16.count, length: 0)

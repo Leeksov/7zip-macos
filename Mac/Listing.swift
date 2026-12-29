@@ -22,6 +22,17 @@ enum ListingIcons {
     return icon
   }
 
+  static let systemFolder = NSWorkspace.shared.icon(for: .folder)
+  static let up =
+    NSImage(systemSymbolName: "arrow.turn.up.left", accessibilityDescription: nil)?
+    .withSymbolConfiguration(.init(pointSize: 13, weight: .semibold)) ?? systemFolder
+
+  static func modernIcon(_ entry: Entry?, realIcons: Bool) -> NSImage {
+    guard let entry else { return up }
+    if entry.folder { return systemFolder }
+    return file(realIcons ? entry.name : "")
+  }
+
   static let folder = NSImage(size: NSSize(width: 16, height: 16), flipped: true) { _ in
     NSColor(srgbRed: 0.90, green: 0.62, blue: 0.12, alpha: 1).setFill()
     NSRect(x: 1, y: 2, width: 6, height: 2).fill()
@@ -304,7 +315,34 @@ struct Listing: NSViewRepresentable {
   let activate: () -> Void
   var promise: ListingDrag.Promise? = nil
   var dropInto: ListingDrag.Destination? = nil
+  var paneWidth: CGFloat = 0
 
+  /// Respect an explicit choice from the header menu. In the automatic
+  /// layout, give the filename priority over optional archive metadata.
+  private func initiallyVisible(_ key: String) -> Bool {
+    guard modern && paneWidth > 0 else { return key != "accessed" }
+    if let field = ArchiveColumns.key(key) {
+      switch field {
+      case "Method": return paneWidth >= 815
+      case "Encrypted": return paneWidth >= 930
+      default: return false
+      }
+    }
+    switch key {
+    case "size": return true
+    case "modified": return paneWidth >= 480
+    case "packed": return paneWidth >= 600
+    case "crc": return paneWidth >= 700
+    case "attributes": return paneWidth >= (archive ? 1040 : 630)
+    case "created": return paneWidth >= 780
+    case "folders": return paneWidth >= 880
+    case "files": return paneWidth >= 960
+    case "comment": return paneWidth >= 1120
+    default: return false
+    }
+  }
+
+  @AppStorage("macOS27Style") private var modern = false
   @AppStorage("showParent") private var showParent = true
   @AppStorage("realIcons") private var realIcons = true
   @AppStorage("fullRow") private var fullRow = true
@@ -327,23 +365,37 @@ struct Listing: NSViewRepresentable {
     let saved = UserDefaults.standard.double(forKey: "columnWidth." + key)
     return saved >= 46 && saved <= 8192 ? CGFloat(saved) : fallback
   }
+  private static func configure(_ table: NSTableView, modern: Bool) {
+    table.style = .plain
+    table.backgroundColor =
+      modern
+      ? .controlBackgroundColor
+      : NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+          ? NSColor(white: 0.125, alpha: 1) : .white
+      }
+    table.rowHeight = modern ? 27 : 19
+    table.intercellSpacing = NSSize(width: 4, height: 0)
+    table.usesAlternatingRowBackgroundColors = modern
+  }
+
+  private static func header(_ title: String, modern: Bool) -> NSTableHeaderCell {
+    if !modern { return DetailHeader(textCell: title) }
+    let header = NSTableHeaderCell(textCell: title)
+    header.font = .systemFont(ofSize: 12, weight: .medium)
+    return header
+  }
+
   func makeCoordinator() -> Coordinator { Coordinator(self) }
 
   func makeNSView(context: Context) -> NSScrollView {
     let table = FileTable()
     let delegate = context.coordinator
     table.controller = delegate
-    table.style = .plain
-    table.backgroundColor = NSColor(name: nil) { appearance in
-      appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        ? NSColor(white: 0.125, alpha: 1) : .white
-    }
-    table.rowHeight = 19
-    table.intercellSpacing = NSSize(width: 4, height: 0)
+    Self.configure(table, modern: modern)
     table.allowsMultipleSelection = true
     table.allowsEmptySelection = true
     table.allowsColumnReordering = true
-    table.usesAlternatingRowBackgroundColors = false
     table.usesAutomaticRowHeights = false
     table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
     table.focusRingType = .none
@@ -356,8 +408,8 @@ struct Listing: NSViewRepresentable {
     if dropInto != nil { table.registerForDraggedTypes([.fileURL]) }
     for (key, title, width) in Self.columns {
       let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
-      column.headerCell = DetailHeader(textCell: tr(title))
-      column.minWidth = key == "name" ? 114 : 48
+      column.headerCell = Self.header(tr(title), modern: modern)
+      column.minWidth = key == "name" ? (modern ? 184 : 114) : 48
       column.width = storedWidth(key, default: width)
       column.resizingMask =
         key == "name" ? [.autoresizingMask, .userResizingMask] : [.userResizingMask]
@@ -446,7 +498,10 @@ struct Listing: NSViewRepresentable {
 
   private final class DetailRow: NSTableRowView {
     weak var table: FileTable?
-    override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
+    override var interiorBackgroundStyle: NSView.BackgroundStyle {
+      guard table?.controller?.owner.modern == true else { return .normal }
+      return isSelected && isEmphasized ? .emphasized : .normal
+    }
     override func drawSelection(in dirtyRect: NSRect) {
       let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
       let fill =
@@ -465,6 +520,19 @@ struct Listing: NSViewRepresentable {
           rect.origin.x = name.minX
           rect.size.width = name.width
         }
+      }
+      if table?.controller?.owner.modern == true {
+        let color =
+          isEmphasized
+          ? NSColor.selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor
+        color.setFill()
+        let shape = NSBezierPath(roundedRect: rect.insetBy(dx: 2, dy: 0.5), xRadius: 7, yRadius: 7)
+        shape.fill()
+        if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast {
+          NSColor.controlAccentColor.setStroke()
+          shape.stroke()
+        }
+        return
       }
       fill.setFill()
       rect.fill()
@@ -675,6 +743,7 @@ struct Listing: NSViewRepresentable {
     private var lastFormat: String?
     private var lastUTC = false
     private var archiveFields = Set<String>()
+    private var lastModern: Bool?
     private var lastIcons: Bool?
     private var lastFullRow: Bool?
     private var visibleArchive: Bool?
@@ -711,7 +780,7 @@ struct Listing: NSViewRepresentable {
 
     /// Build archive-specific columns only when a source presents a property.
     /// Never traverse a member path via URLResourceValues or Spotlight.
-    private func prepareColumns(_ table: NSTableView, rows: [Entry]) {
+    @MainActor private func prepareColumns(_ table: NSTableView, rows: [Entry]) {
       archiveFields.removeAll(keepingCapacity: true)
       guard owner.archive else { return }
       for item in rows { archiveFields.formUnion(item.metadata.keys) }
@@ -720,7 +789,7 @@ struct Listing: NSViewRepresentable {
         let identifier = NSUserInterfaceItemIdentifier(key)
         if table.tableColumns.contains(where: { $0.identifier == identifier }) { continue }
         let column = NSTableColumn(identifier: identifier)
-        column.headerCell = DetailHeader(textCell: tr(field))
+        column.headerCell = Listing.header(tr(field), modern: owner.modern)
         column.minWidth = 46
         column.width = owner.storedWidth(key, default: ArchiveColumns.width(field))
         column.resizingMask = .userResizingMask
@@ -791,13 +860,27 @@ struct Listing: NSViewRepresentable {
       }
     }
 
-    func update(_ value: Listing, _ table: NSTableView, force: Bool = false) {
+    @MainActor func update(_ value: Listing, _ table: NSTableView, force: Bool = false) {
       let languageChanged = language != Languages.code
       localize(table)
       activeTable = table
       let newOffset = value.showParent ? 1 : 0
+      let themeChanged = lastModern != value.modern
+      if themeChanged && !force {
+        let modern = value.modern
+        Listing.configure(table, modern: modern)
+        for column in table.tableColumns {
+          if column.identifier.rawValue == "name" { column.minWidth = modern ? 184 : 114 }
+          let cell = Listing.header(column.title, modern: modern)
+          cell.alignment = column.headerCell.alignment
+          column.headerCell = cell
+        }
+        table.headerView?.needsDisplay = true
+      }
+      lastModern = value.modern
       let redraw =
-        lastUTC != value.timeUTC || offset != newOffset || lastFormat != value.timeFormat
+        themeChanged || lastUTC != value.timeUTC || offset != newOffset
+        || lastFormat != value.timeFormat
         || lastIcons != value.realIcons
         || lastFullRow != value.fullRow
       offset = newOffset
@@ -808,13 +891,14 @@ struct Listing: NSViewRepresentable {
       let grid: NSTableView.GridLineStyle =
         value.gridLines ? [.solidHorizontalGridLineMask, .solidVerticalGridLineMask] : []
       if table.gridStyleMask != grid { table.gridStyleMask = grid }
+      let resized = value.modern && owner.paneWidth != value.paneWidth
       let changedSource = owner.archive != value.archive
       let reload = force || owner.rows != value.rows || changedSource
       owner = value
       syncing = true
       defer { syncing = false }
       if reload { prepareColumns(table, rows: value.rows) }
-      if visibleArchive != value.archive || languageChanged || reload {
+      if visibleArchive != value.archive || languageChanged || reload || resized || themeChanged {
         visibleArchive = value.archive
         for item in table.headerView?.menu?.items ?? [] {
           guard let column = item.representedObject as? NSTableColumn else { continue }
@@ -828,8 +912,10 @@ struct Listing: NSViewRepresentable {
             applicable = !["packed", "crc"].contains(key) || value.archive
           }
           let visible =
-            UserDefaults.standard.object(forKey: "column." + key) as? Bool ?? (key != "accessed")
-          column.isHidden = !applicable || !visible
+            UserDefaults.standard.object(forKey: "column." + key) as? Bool
+            ?? value.initiallyVisible(key)
+          let hide = !applicable || !visible
+          if column.isHidden != hide { column.isHidden = hide }
           item.isHidden = !applicable
           item.title = column.title
           item.state = column.isHidden ? .off : .on
@@ -1138,15 +1224,24 @@ struct Listing: NSViewRepresentable {
     {
       guard let column = tableColumn else { return nil }
       let key = column.identifier.rawValue
+      let reuseID =
+        owner.modern ? NSUserInterfaceItemIdentifier("Finder." + key) : column.identifier
       let cell =
-        tableView.makeView(withIdentifier: column.identifier, owner: self) as? FileCell
-        ?? FileCell(column: column)
+        tableView.makeView(withIdentifier: reuseID, owner: self) as? FileCell
+        ?? FileCell(column: column, reuseID: reuseID, modern: owner.modern)
+      cell.fullRow = owner.fullRow
+      cell.applyInk()
       let entry = items.indices.contains(row - offset) ? items[row - offset] : nil
       var value = ""
       if key == "name" {
-        let image =
-          (entry?.folder ?? true)
-          ? ListingIcons.folder : ListingIcons.file(lastIcons == false ? "" : entry?.name ?? "")
+        let image: NSImage
+        if owner.modern {
+          image = ListingIcons.modernIcon(entry, realIcons: owner.realIcons)
+        } else {
+          image =
+            (entry?.folder ?? true)
+            ? ListingIcons.folder : ListingIcons.file(lastIcons == false ? "" : entry?.name ?? "")
+        }
         if cell.imageView?.image !== image { cell.imageView?.image = image }
         value = entry?.name ?? ".."
       } else if let file = entry {
@@ -1182,12 +1277,28 @@ struct Listing: NSViewRepresentable {
   }
 
   private final class FileCell: NSTableCellView {
-    init(column: NSTableColumn) {
-      super.init(frame: NSRect(x: 0, y: 0, width: column.width, height: 19))
-      identifier = column.identifier
+    let modern: Bool
+    let primary: Bool
+    var fullRow = true
+    override var backgroundStyle: NSView.BackgroundStyle { didSet { applyInk() } }
+    func applyInk() {
+      guard modern else { return }
+      let active = backgroundStyle == .emphasized && (primary || fullRow)
+      textField?.textColor =
+        active ? .alternateSelectedControlTextColor : (primary ? .labelColor : .secondaryLabelColor)
+      imageView?.contentTintColor =
+        active ? .alternateSelectedControlTextColor : .secondaryLabelColor
+    }
+    init(column: NSTableColumn, reuseID: NSUserInterfaceItemIdentifier, modern: Bool) {
+      self.modern = modern
+      primary = column.identifier.rawValue == "name"
+      super.init(frame: NSRect(x: 0, y: 0, width: column.width, height: modern ? 27 : 19))
+      identifier = reuseID
       let key = column.identifier.rawValue
       if key == "name" {
-        let icon = NSImageView(frame: NSRect(x: 2, y: 1, width: 16, height: 16))
+        let icon = NSImageView(
+          frame: modern
+            ? NSRect(x: 7, y: 4, width: 19, height: 19) : NSRect(x: 2, y: 1, width: 16, height: 16))
         icon.imageScaling = .scaleProportionallyDown
         addSubview(icon)
         imageView = icon
@@ -1198,8 +1309,22 @@ struct Listing: NSViewRepresentable {
       let numeric = ArchiveColumns.key(key).map(ArchiveColumns.numbers.contains) ?? false
       label.alignment =
         numeric || ["size", "packed", "folders", "files"].contains(key) ? .right : .left
-      let inset: CGFloat = key == "name" ? 21 : 1
+      if modern {
+        if key == "crc" {
+          label.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        } else if numeric
+          || ["size", "packed", "folders", "files", "modified", "created", "accessed"].contains(key)
+        {
+          label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        } else {
+          label.font = .systemFont(ofSize: primary ? 13 : 12)
+        }
+      }
+      let inset: CGFloat = modern ? (primary ? 31 : 3) : (primary ? 21 : 1)
       label.frame = NSRect(x: inset, y: 1, width: column.width - inset - 2, height: 17)
+      if modern {
+        label.frame = NSRect(x: inset, y: 5, width: column.width - inset - 5, height: 17)
+      }
       label.autoresizingMask = [.width]
       addSubview(label)
       textField = label

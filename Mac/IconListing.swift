@@ -14,6 +14,7 @@ struct IconListing: View {
   var dropInto: ListingDrag.Destination? = nil
 
   @Environment(\.colorScheme) private var scheme
+  @AppStorage("macOS27Style") private var modern = false
   @AppStorage("showParent") private var showParent = true
   @AppStorage("realIcons") private var realIcons = true
   @AppStorage("gridLines") private var gridLines = false
@@ -46,16 +47,26 @@ struct IconListing: View {
   /// Keep hover state inside each visible tile. Moving the pointer should not
   /// invalidate the grid or re-evaluate selection for every other visible cell.
   private struct TileHighlight: ViewModifier {
+    let modern: Bool
     let selected: Bool
     let tint: Color
     @State private var hovered = false
 
     func body(content: Content) -> some View {
-      content
-        .background(selected ? tint : (hovered ? tint.opacity(0.48) : .clear))
-        .overlay(Rectangle().strokeBorder(selected ? Color.blue.opacity(0.48) : .clear))
-        .contentShape(Rectangle())
-        .onHover { hovered = $0 }
+      if modern {
+        content
+          .background {
+            RoundedRectangle(cornerRadius: 9, style: .continuous).fill(
+              selected ? tint : hovered ? Color.primary.opacity(0.06) : Color.clear)
+          }
+          .contentShape(Rectangle()).onHover { hovered = $0 }
+      } else {
+        content
+          .background(selected ? tint : (hovered ? tint.opacity(0.48) : .clear))
+          .overlay(Rectangle().strokeBorder(selected ? Color.blue.opacity(0.48) : .clear))
+          .contentShape(Rectangle())
+          .onHover { hovered = $0 }
+      }
     }
   }
 
@@ -63,7 +74,8 @@ struct IconListing: View {
   private var list: Bool { mode == 3 }
   private var dark: Bool { scheme == .dark }
   private var highlight: Color {
-    dark ? Color(red: 0.13, green: 0.31, blue: 0.49) : Color(red: 0.80, green: 0.91, blue: 1)
+    if modern { return Color(nsColor: .selectedContentBackgroundColor) }
+    return dark ? Color(red: 0.13, green: 0.31, blue: 0.49) : Color(red: 0.80, green: 0.91, blue: 1)
   }
 
   private func choose(_ index: Int, modifiers: EventModifiers = []) {
@@ -158,8 +170,11 @@ struct IconListing: View {
   }
 
   @ViewBuilder private func icon(_ entry: Entry?) -> some View {
-    let size: CGFloat = large ? 36 : 16
-    if let file = entry, !file.folder {
+    let size: CGFloat = modern ? (large ? 58 : 20) : (large ? 36 : 16)
+    if modern {
+      Image(nsImage: ListingIcons.modernIcon(entry, realIcons: realIcons))
+        .resizable().scaledToFit().frame(width: size, height: size)
+    } else if let file = entry, !file.folder {
       Image(nsImage: ListingIcons.file(realIcons ? file.name : "")).resizable().frame(
         width: size, height: size)
     } else {
@@ -282,7 +297,9 @@ struct IconListing: View {
         return []
       }
       let image =
-        element.folder ? ListingIcons.folder : ListingIcons.file(realIcons ? element.name : "")
+        modern
+        ? ListingIcons.modernIcon(element, realIcons: realIcons)
+        : (element.folder ? ListingIcons.folder : ListingIcons.file(realIcons ? element.name : ""))
       let drag = NSDraggingItem(pasteboardWriter: writer)
       drag.setDraggingFrame(NSRect(x: 0, y: 0, width: 24, height: 24), contents: image)
       result.append(drag)
@@ -300,17 +317,23 @@ struct IconListing: View {
     let entry = ordered.indices.contains(i - 1) ? ordered[i - 1] : nil
     let name = entry?.name ?? ".."
     let selected = entry.map { selection.contains($0.id) } ?? (cursor == 0 && selection.isEmpty)
-    let layout = large ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 5))
+    let layout =
+      large
+      ? AnyLayout(VStackLayout(spacing: modern ? 6 : 3))
+      : AnyLayout(HStackLayout(spacing: modern ? 7 : 5))
     return layout {
       icon(entry)
-      Text(verbatim: name).font(.system(size: 12)).lineLimit(large ? 2 : 1)
+      Text(verbatim: name).font(.system(size: modern && !large ? 13 : 12)).lineLimit(large ? 2 : 1)
         .multilineTextAlignment(large ? .center : .leading)
     }
-    .padding(.horizontal, 4)
-    .padding(.top, large ? 4 : 0)
+    .foregroundStyle(
+      modern && selected ? Color(nsColor: .alternateSelectedControlTextColor) : Color.primary
+    )
+    .padding(.horizontal, modern ? 8 : 4)
+    .padding(.top, large ? (modern ? 7 : 4) : 0)
     .frame(maxWidth: .infinity, alignment: large ? .center : .leading)
-    .frame(height: large ? 82 : 21, alignment: large ? .top : .center)
-    .modifier(TileHighlight(selected: selected, tint: highlight))
+    .frame(height: large ? (modern ? 110 : 82) : smallHeight, alignment: large ? .top : .center)
+    .modifier(TileHighlight(modern: modern, selected: selected, tint: highlight))
     .overlay(
       Rectangle().strokeBorder(gridLines ? Color.gray.opacity(0.25) : .clear).allowsHitTesting(
         false)
@@ -342,8 +365,10 @@ struct IconListing: View {
       }
     }
     .overlay(
-      Rectangle().strokeBorder(focused && cursor == i ? Color.accentColor : Color.clear)
-        .allowsHitTesting(false)
+      RoundedRectangle(cornerRadius: modern ? 9 : 0).strokeBorder(
+        focused && cursor == i ? Color.accentColor : Color.clear
+      )
+      .allowsHitTesting(false)
     )
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: name))
@@ -356,24 +381,34 @@ struct IconListing: View {
     .id(i)
   }
 
+  private var smallHeight: CGFloat { modern ? 30 : 21 }
+  private var padding: CGFloat { modern ? 10 : 4 }
+
   var body: some View {
     GeometryReader { geo in
-      let length = list ? (geo.size.height - 8) / 21 : (geo.size.width - 8) / (large ? 97 : 195)
+      let columnWidth: CGFloat = large ? (modern ? 118 : 97) : (modern ? 210 : 195)
+      let length =
+        list
+        ? (geo.size.height - 2 * padding) / smallHeight
+        : (geo.size.width - 2 * padding) / columnWidth
       let count = max(1, Int(length))
       ScrollViewReader { proxy in
         ScrollView(list ? .horizontal : .vertical) {
           if list {
             LazyHGrid(
-              rows: Array(repeating: GridItem(.fixed(21), spacing: 0), count: count), spacing: 4
+              rows: Array(repeating: GridItem(.fixed(smallHeight), spacing: 0), count: count),
+              spacing: 4
             ) {
               ForEach(start..<(ordered.count + 1), id: \.self) { i in cell(i).frame(width: 214) }
-            }.padding(4)
+            }.padding(padding)
           } else {
             LazyVGrid(
-              columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: count), spacing: 1
+              columns: Array(
+                repeating: GridItem(.flexible(), spacing: modern ? 6 : 2), count: count),
+              spacing: modern ? 5 : 1
             ) {
               ForEach(start..<(ordered.count + 1), id: \.self) { i in cell(i) }
-            }.padding(4)
+            }.padding(padding)
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -412,7 +447,9 @@ struct IconListing: View {
         }
       }
     }
-    .background(dark ? Color(white: 0.125) : Color.white)
+    .background(
+      modern ? Color(nsColor: .controlBackgroundColor) : (dark ? Color(white: 0.125) : Color.white)
+    )
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Text(verbatim: tr("File list")))
   }

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct AboutDialog: View {
+  @AppStorage("macOS27Style") private var modern = false
   @Environment(\.dismiss) private var dismiss
   @State private var showLicense = false
   private let version =
@@ -13,6 +14,41 @@ struct AboutDialog: View {
   #endif
 
   var body: some View {
+    if modern {
+      VStack(spacing: 10) {
+        Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high)
+          .frame(width: 92, height: 92)
+          .shadow(color: .black.opacity(0.13), radius: 8, y: 4)
+          .accessibilityHidden(true)
+        Text("7-Zip").font(.system(size: 26, weight: .bold))
+        Text(verbatim: "\(version)  ·  \(architecture)  ·  2026-11-06")
+          .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+        VStack(spacing: 5) {
+          Text(tr("Unofficial macOS port")).fontWeight(.medium)
+          Text(verbatim: "Copyright © 1999–2026 Igor Pavlov")
+          Text(tr("7-Zip is free software"))
+        }
+        .multilineTextAlignment(.center).foregroundStyle(.secondary)
+        .padding(.vertical, 8)
+        HStack(spacing: 20) {
+          if let address = URL(string: "https://www.7-zip.org/") {
+            Link(destination: address) {
+              Label("7-zip.org", systemImage: "safari")
+            }
+          }
+          licenseButton
+        }.buttonStyle(.link)
+        Button(tr("OK")) { dismiss() }
+          .buttonStyle(DialogButton(width: 104, primary: true)).keyboardShortcut(.defaultAction)
+          .padding(.top, 8)
+      }.frame(width: 312)
+        .modifier(DialogWindow(title: tr("About 7-Zip")))
+    } else {
+      classic
+    }
+  }
+
+  private var classic: some View {
     VStack(alignment: .leading, spacing: 6) {
       if let file = Bundle.main.url(forResource: "Logo", withExtension: "png"),
         let logo = NSImage(contentsOf: file)
@@ -25,13 +61,7 @@ struct AboutDialog: View {
       Text(verbatim: "Copyright (c) 1999-2026 Igor Pavlov").lineLimit(1).minimumScaleFactor(0.85)
       Text(tr("7-Zip is free software")).fixedSize(horizontal: false, vertical: true)
       Text(tr("Unofficial macOS port")).foregroundStyle(.secondary)
-      Button(tr("License")) { showLicense = true }.buttonStyle(.link)
-        .popover(isPresented: $showLicense) {
-          ScrollView {
-            Text(verbatim: license).font(.system(size: 12, design: .monospaced))
-              .textSelection(.enabled).padding()
-          }.frame(width: 520, height: 340)
-        }
+      licenseButton
       HStack {
         Button("www.7-zip.org") {
           if let url = URL(string: "https://www.7-zip.org/") { NSWorkspace.shared.open(url) }
@@ -44,8 +74,23 @@ struct AboutDialog: View {
       .modifier(DialogWindow(title: tr("About 7-Zip")))
   }
 
+  private var licenseButton: some View {
+    Button {
+      showLicense = true
+    } label: {
+      if modern { Label(tr("License"), systemImage: "doc.text") } else { Text(tr("License")) }
+    }.buttonStyle(.link)
+      .popover(isPresented: $showLicense) {
+        ScrollView {
+          Text(verbatim: license).font(.system(size: 12, design: .monospaced))
+            .textSelection(.enabled).padding()
+        }.frame(width: 520, height: 340)
+      }
+  }
+
   private var license: String {
-    ["License", "SFX-NOTICE", "Windows-License", "copying", "unRarLicense", "CREDITS"].compactMap { file in
+    ["License", "SFX-NOTICE", "Windows-License", "copying", "unRarLicense", "CREDITS"].compactMap {
+      file in
       Bundle.main.url(forResource: file, withExtension: "txt")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
     }.joined(separator: "\n\n")
@@ -125,6 +170,7 @@ private struct ScratchFolder: Identifiable {
 }
 
 struct TemporaryFiles: View {
+  @AppStorage("macOS27Style") private var modern = false
   let paths: [String]
   /// Only directories actually moved to Trash are reported.
   let done: ([String]) -> Void
@@ -168,17 +214,18 @@ struct TemporaryFiles: View {
   }
 
   var body: some View {
-    VStack(spacing: 10) {
+    VStack(spacing: modern ? 16 : 10) {
       Table(rows, selection: $selected, sortOrder: $sort) {
         TableColumn(tr("Name"), value: \.name) { row in
-          HStack(spacing: 4) {
-            Image(systemName: "folder.fill").foregroundStyle(.yellow)
+          HStack(spacing: modern ? 7 : 4) {
+            Image(systemName: "folder.fill").foregroundStyle(
+              modern ? Color.accentColor : Color.yellow)
             Text(verbatim: row.name).lineLimit(1).truncationMode(.middle).help(row.id)
           }
         }.width(min: 140, ideal: 190)
         TableColumn(tr("Modified"), value: \.modified) { row in
           Text(verbatim: Self.timestamp.string(from: row.modified))
-        }.width(125)
+        }.width(modern ? 140 : 125)
         TableColumn(tr("Size"), value: \.bytes) { row in
           Text(verbatim: ByteCountFormatter.string(fromByteCount: row.bytes, countStyle: .file))
             .frame(maxWidth: .infinity, alignment: .trailing)
@@ -190,11 +237,21 @@ struct TemporaryFiles: View {
           Text(row.folders.formatted()).frame(maxWidth: .infinity, alignment: .trailing)
         }.width(60)
         TableColumn(tr("Name 2"), value: \.member).width(min: 120, ideal: 140)
-      }.tableStyle(.inset(alternatesRowBackgrounds: false))
-        .environment(\.defaultMinListRowHeight, 19)
+      }.tableStyle(.inset(alternatesRowBackgrounds: modern))
+        .environment(\.defaultMinListRowHeight, modern ? 28 : 19)
+        .clipShape(RoundedRectangle(cornerRadius: modern ? 12 : 0, style: .continuous))
+        .overlay {
+          if modern {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+              .strokeBorder(.primary.opacity(0.09))
+              .allowsHitTesting(false)
+          }
+        }
         .overlay {
           if loading {
             ProgressView()
+          } else if rows.isEmpty && modern {
+            ContentUnavailableView(tr("No temporary files to delete."), systemImage: "tray")
           } else if rows.isEmpty {
             Text(tr("No temporary files to delete.")).foregroundStyle(.secondary)
           }
@@ -203,13 +260,18 @@ struct TemporaryFiles: View {
         .onDeleteCommand { if !selected.isEmpty { confirmation = true } }
       if !error.isEmpty { Text(error).foregroundStyle(.red) }
       HStack {
-        Text("\(selected.count) / \(rows.count)")
+        if modern {
+          Label("\(selected.count) / \(rows.count)", systemImage: "checkmark.circle")
+            .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+        } else {
+          Text("\(selected.count) / \(rows.count)")
+        }
         Spacer()
         Button(tr("Show in Finder")) { reveal() }.disabled(selected.isEmpty)
         Button(tr("Delete")) { confirmation = true }.disabled(selected.isEmpty)
         Button(tr("Close")) { dismiss() }.keyboardShortcut(.cancelAction)
       }
-    }.frame(width: 780, height: 375)
+    }.frame(width: modern ? 810 : 780, height: modern ? 400 : 375)
       .modifier(DialogWindow(title: tr("Delete Temporary Files")))
       .alert(tr("Move the selected temporary folders to Trash?"), isPresented: $confirmation) {
         Button(tr("Move to Trash"), role: .destructive) { moveToTrash() }

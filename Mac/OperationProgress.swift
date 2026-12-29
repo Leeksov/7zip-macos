@@ -159,6 +159,7 @@ struct OperationSummary {
 }
 
 struct OperationLog: View {
+  @AppStorage("macOS27Style") private var modern = false
   let log: String
   @Environment(\.dismiss) private var dismiss
   var body: some View {
@@ -188,7 +189,10 @@ struct OperationLog: View {
           .fixedSize().padding(8)
       }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(nsColor: .textBackgroundColor))
-        .overlay(Rectangle().strokeBorder(.gray.opacity(0.55)))
+        .clipShape(RoundedRectangle(cornerRadius: modern ? 12 : 0))
+        .overlay(
+          RoundedRectangle(cornerRadius: modern ? 12 : 0).strokeBorder(
+            .gray.opacity(modern ? 0.18 : 0.55)))
       HStack {
         Button(tr("Copy")) {
           NSPasteboard.general.clearContents()
@@ -206,11 +210,13 @@ struct OperationLog: View {
         Spacer()
         Button(tr("Close")) { dismiss() }.keyboardShortcut(.defaultAction)
       }
-    }.frame(width: 650, height: 380).modifier(DialogWindow(title: tr("Last operation")))
+    }.frame(width: modern ? 680 : 650, height: modern ? 406 : 380).modifier(
+      DialogWindow(title: tr("Last operation")))
   }
 }
 
 struct OperationProgress: View {
+  @AppStorage("macOS27Style") private var modern = false
   let title: String
   let status: String
   let started: Date
@@ -251,7 +257,8 @@ struct OperationProgress: View {
 
   private func field(_ label: String, _ value: String) -> some View {
     HStack {
-      Text(label).lineLimit(1).minimumScaleFactor(0.7)
+      Text(label).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(
+        modern ? Color.secondary : Color.primary)
       Spacer(minLength: 4)
       Text(value).monospacedDigit()
     }
@@ -289,7 +296,112 @@ struct OperationProgress: View {
     }
   }
 
-  var body: some View {
+  @ViewBuilder private var modernBar: some View {
+    if clock.paused && reading.percent == nil {
+      Capsule().fill(.orange.opacity(0.6)).frame(height: 5)
+    } else {
+      if let percent = reading.percent {
+        GeometryReader { proxy in
+          Capsule().fill(.quaternary)
+            .overlay(alignment: .leading) {
+              Capsule().fill(clock.paused ? Color.orange : Color.accentColor)
+                .frame(width: proxy.size.width * Double(percent) / 100)
+                .animation(reduceMotion ? nil : .linear(duration: 0.12), value: percent)
+            }
+        }.frame(height: 6).accessibilityElement().accessibilityLabel(title).accessibilityValue(
+          percentLabel)
+      } else {
+        ProgressView().progressViewStyle(.linear).accessibilityLabel(title)
+      }
+    }
+  }
+
+  private var modernButtons: some View {
+    HStack(spacing: 8) {
+      if let background {
+        Button {
+          compact.toggle()
+          background(compact)
+        } label: {
+          Label(
+            tr(compact ? "Foreground" : "Background"),
+            systemImage: compact ? "arrow.up.forward.square" : "arrow.down.backward.square")
+        }.labelStyle(.iconOnly).help(tr(compact ? "Foreground" : "Background"))
+      }
+      Spacer(minLength: 2)
+      if let pause {
+        Button {
+          clock.setPaused(pause())
+        } label: {
+          Label(
+            tr(clock.paused ? "Continue" : "Pause"),
+            systemImage: clock.paused ? "play.fill" : "pause.fill")
+        }
+      }
+      Button(tr("Cancel")) {
+        cancelling = true
+        cancel()
+        clock.setPaused(false)
+      }
+    }.buttonStyle(.bordered).disabled(cancelling).lineLimit(1)
+      .minimumScaleFactor(0.7)
+  }
+
+  @ViewBuilder private var modernPanel: some View {
+    let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+    let inner = VStack(alignment: .leading, spacing: 12) {
+      HStack(spacing: 9) {
+        Image(systemName: clock.paused ? "pause.fill" : "archivebox.fill")
+          .foregroundStyle(clock.paused ? Color.orange : Color.accentColor)
+          .font(.title3)
+        Text(clock.paused ? tr("Paused") : title).font(.headline)
+          .lineLimit(1).truncationMode(.middle)
+        Spacer()
+        Text(percentLabel).monospacedDigit().font(.headline)
+        Button {
+          compact.toggle()
+          background?(compact)
+        } label: {
+          Image(systemName: compact ? "chevron.down" : "chevron.up")
+            .frame(width: 18, height: 20)
+        }.buttonStyle(.plain).foregroundStyle(.secondary)
+          .accessibilityLabel(tr(compact ? "Foreground" : "Background"))
+      }
+      modernBar
+      if !compact {
+        if !reading.detail.isEmpty {
+          Text(reading.detail).font(.subheadline).lineLimit(1).truncationMode(.middle)
+            .help(reading.detail)
+        }
+        statistics.font(.system(size: 12))
+        if !summary.messages.isEmpty {
+          ScrollView([.horizontal, .vertical]) {
+            Text(verbatim: summary.messages.suffix(4).joined(separator: "\n"))
+              .font(.system(size: 10.5, design: .monospaced)).textSelection(.enabled).fixedSize()
+              .padding(7)
+          }.frame(maxWidth: .infinity, minHeight: 38, maxHeight: 58, alignment: .topLeading)
+            .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+        }
+      }
+      modernButtons
+    }.padding(17).frame(maxWidth: compact ? 340 : 498)
+      .font(.body)
+    Group {
+      #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+          inner.background(.regularMaterial, in: shape).glassEffect(.regular, in: shape)
+        } else {
+          inner.background(.regularMaterial, in: shape)
+        }
+      #else
+        inner.background(.regularMaterial, in: shape)
+      #endif
+    }.overlay(shape.strokeBorder(.quaternary))
+      .shadow(color: .black.opacity(0.16), radius: 20, y: 10)
+      .padding(.horizontal, 10)
+  }
+
+  private var classicPanel: some View {
     VStack(spacing: 0) {
       HStack(spacing: 7) {
         if clock.paused {
@@ -354,6 +466,11 @@ struct OperationProgress: View {
     .overlay(Rectangle().strokeBorder(Color.gray.opacity(0.75)))
     .shadow(color: .black.opacity(0.18), radius: 11, y: 4)
     .padding(.horizontal, 10)
+  }
+  var body: some View {
+    Group {
+      if modern { modernPanel } else { classicPanel }
+    }
     .onChange(of: status, initial: true) { _, chunk in
       summary = OperationSummary(chunk)
     }.onDisappear { if compact { background?(false) } }

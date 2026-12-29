@@ -263,6 +263,8 @@ private struct HelpTopic: Identifiable {
 }
 
 struct HelpCenter: View {
+  @AppStorage("macOS27Style") private var modern = false
+  @Environment(\.accessibilityReduceTransparency) private var opaque
   @Environment(\.dismiss) private var dismiss
   @Environment(\.colorScheme) private var mode
   @State private var topic: HelpTopic
@@ -311,16 +313,37 @@ struct HelpCenter: View {
     job.run()
   }
 
-  private func tool(_ label: String, _ icon: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      VStack(spacing: 3) {
-        Image(systemName: icon).font(.system(size: 16))
-        Text(tr(label)).font(.system(size: 11))
-      }.padding(.horizontal, 6).frame(minWidth: 48, minHeight: 40).contentShape(Rectangle())
-    }.buttonStyle(.plain)
+  @ViewBuilder private func tool(_ label: String, _ icon: String, action: @escaping () -> Void)
+    -> some View
+  {
+    if modern {
+      let button = Button(action: action) {
+        Image(systemName: icon).font(.system(size: 14, weight: .medium))
+          .frame(width: 24, height: 22)
+      }.accessibilityLabel(tr(label)).help(tr(label))
+      #if compiler(>=6.2)
+        if #available(macOS 26, *), !opaque {
+          button.buttonStyle(.glass)
+        } else {
+          button.buttonStyle(.bordered)
+        }
+      #else
+        button.buttonStyle(.bordered)
+      #endif
+    } else {
+      Button(action: action) {
+        VStack(spacing: 3) {
+          Image(systemName: icon).font(.system(size: 16))
+          Text(tr(label)).font(.system(size: 11))
+        }.padding(.horizontal, 6).frame(minWidth: 48, minHeight: 40).contentShape(Rectangle())
+      }.buttonStyle(.plain)
+    }
   }
   private var toolbar: some View {
-    HStack(spacing: 1) {
+    HStack(spacing: modern ? 6 : 1) {
+      if modern {
+        SheetClose(action: { dismiss() }).frame(width: 14, height: 14).padding(.trailing, 8)
+      }
       tool(sidebar ? "Hide" : "Show", "sidebar.left") { sidebar.toggle() }
       tool("Back", "arrow.left") {
         if let page = previous.popLast() {
@@ -334,6 +357,11 @@ struct HelpCenter: View {
           select(page)
         }
       }.disabled(next.isEmpty).keyboardShortcut("]")
+      if modern {
+        Spacer()
+        Text(tr("Help")).font(.system(size: 15, weight: .semibold))
+        Spacer()
+      }
       tool("Print", "printer", action: printPage).keyboardShortcut("p")
       Menu {
         Button(tr("Home")) { open(HelpTopic.all[0]) }
@@ -354,8 +382,9 @@ struct HelpCenter: View {
         Label(tr("Options"), systemImage: "list.clipboard")
       }
       .menuStyle(.borderlessButton).fixedSize()
-      Spacer()
-    }.padding(.leading, 4)
+      if !modern { Spacer() }
+    }.padding(.leading, modern ? 16 : 4).padding(.trailing, modern ? 14 : 0)
+      .padding(.vertical, modern ? 10 : 0)
   }
   private func row(_ page: HelpTopic, label: String? = nil, book: Bool = false) -> some View {
     HStack(spacing: 4) {
@@ -363,21 +392,30 @@ struct HelpCenter: View {
         Button {
           if !expanded.insert(page.id).inserted { expanded.remove(page.id) }
         } label: {
-          Image(systemName: expanded.contains(page.id) ? "minus.square" : "plus.square")
+          if modern {
+            Image(systemName: expanded.contains(page.id) ? "chevron.down" : "chevron.forward")
+              .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+              .frame(width: 14, height: 19).contentShape(Rectangle())
+          } else {
+            Image(systemName: expanded.contains(page.id) ? "minus.square" : "plus.square")
+          }
         }.buttonStyle(.plain)
       }
       Button {
         open(page)
       } label: {
-        HStack(spacing: 4) {
+        HStack(spacing: modern ? 8 : 4) {
           Image(systemName: book ? "book.closed.fill" : "doc.text").foregroundStyle(
-            book ? Color.purple : Color.secondary)
+            modern ? Color.accentColor : book ? Color.purple : Color.secondary)
           Text(label ?? page.title).lineLimit(2).multilineTextAlignment(.leading)
           Spacer(minLength: 0)
-        }.padding(.vertical, 2).background(
-          topic.id == page.id ? Color.blue.opacity(0.23) : Color.clear
-        )
-        .contentShape(Rectangle())
+        }.padding(.vertical, modern ? 6 : 2).padding(.horizontal, modern ? 7 : 0)
+          .background(
+            topic.id == page.id
+              ? (modern ? Color.accentColor.opacity(0.17) : Color.blue.opacity(0.23)) : Color.clear,
+            in: RoundedRectangle(cornerRadius: modern ? 8 : 0)
+          )
+          .contentShape(Rectangle())
       }.buttonStyle(.plain)
     }
   }
@@ -397,10 +435,27 @@ struct HelpCenter: View {
         Text(tr("Contents")).tag(0)
         Text(tr("Index")).tag(1)
         Text(tr("Search")).tag(2)
-      }.pickerStyle(.segmented).labelsHidden().controlSize(.small)
+      }.pickerStyle(.segmented).labelsHidden().controlSize(modern ? .regular : .small)
       if tab != 0 {
-        TextField(tr(tab == 1 ? "Keyword" : "Search topics"), text: $query)
-          .textFieldStyle(.squareBorder).focused($focus)
+        let input = TextField(tr(tab == 1 ? "Keyword" : "Search topics"), text: $query).focused(
+          $focus)
+        if modern {
+          HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            input.textFieldStyle(.plain)
+            if !query.isEmpty {
+              Button {
+                query = ""
+              } label: {
+                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+              }
+              .buttonStyle(.plain).accessibilityLabel(tr("Clear"))
+            }
+          }.padding(.horizontal, 9).frame(height: 30)
+            .background(.quaternary.opacity(0.5), in: Capsule())
+        } else {
+          input.textFieldStyle(.squareBorder)
+        }
       }
       ScrollView {
         VStack(alignment: .leading, spacing: 1) {
@@ -425,46 +480,83 @@ struct HelpCenter: View {
             ForEach(hits) { page in row(page) }
           }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(5)
-      }.background(Color(nsColor: .textBackgroundColor)).border(Color.gray.opacity(0.6))
-    }.padding(7).frame(minWidth: 215, idealWidth: 235, maxWidth: 270)
+      }.background(modern ? Color.clear : Color(nsColor: .textBackgroundColor))
+        .border(modern ? Color.clear : Color.gray.opacity(0.6))
+    }.padding(modern ? 12 : 7).frame(
+      minWidth: modern ? 245 : 215, idealWidth: modern ? 260 : 235, maxWidth: modern ? 320 : 270)
   }
 
   private var article: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
-        Text(topic.title).font(.custom("Verdana-Bold", size: 20 * scale))
-        Text(topic.text).font(.custom("Verdana", size: 13 * scale)).lineSpacing(3)
-          .fixedSize(horizontal: false, vertical: true).padding(.leading, 20)
+        Text(topic.title).font(
+          modern
+            ? .system(size: 24 * scale, weight: .bold) : .custom("Verdana-Bold", size: 20 * scale))
+        Text(topic.text).font(
+          modern ? .system(size: 14 * scale) : .custom("Verdana", size: 13 * scale)
+        ).lineSpacing(modern ? 4 : 3)
+          .fixedSize(horizontal: false, vertical: true).padding(.leading, modern ? 0 : 20)
         if !topic.links.isEmpty {
-          Text("In This Section").font(.custom("Verdana-Bold", size: 13 * scale))
+          if modern { Divider() }
+          Text("In This Section").font(
+            modern
+              ? .system(size: 15 * scale, weight: .semibold)
+              : .custom("Verdana-Bold", size: 13 * scale))
           VStack(alignment: .leading, spacing: 4) {
             ForEach(topic.links) { page in
               Button {
                 open(page)
               } label: {
-                Text(page.title).underline().font(.custom("Verdana-Bold", size: 13 * scale))
-                  .foregroundStyle(mode == .dark ? Color.cyan : Color.blue)
+                if modern {
+                  HStack {
+                    Text(page.title).multilineTextAlignment(.leading)
+                    Spacer(minLength: 12)
+                    Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                  }.font(.system(size: 13 * scale, weight: .medium)).foregroundStyle(
+                    Color.accentColor
+                  )
+                  .padding(.vertical, 4).contentShape(Rectangle())
+                } else {
+                  Text(page.title).underline().font(.custom("Verdana-Bold", size: 13 * scale))
+                    .foregroundStyle(mode == .dark ? Color.cyan : Color.blue)
+                }
               }.buttonStyle(.plain)
             }
-          }.padding(.leading, 20)
+          }.padding(.leading, modern ? 0 : 20)
         }
-      }.textSelection(.enabled).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+      }.textSelection(.enabled).padding(modern ? 24 : 16).frame(
+        maxWidth: .infinity, alignment: .leading)
     }.id(topic.id).background(Color(nsColor: .textBackgroundColor)).frame(minWidth: 350)
   }
   var body: some View {
     VStack(spacing: 0) {
-      ZStack(alignment: .leading) {
-        Text(tr("Help")).fontWeight(.semibold).frame(maxWidth: .infinity)
-        SheetClose(action: { dismiss() }).frame(width: 14, height: 14).padding(.leading, 12)
-      }.frame(height: 30).background(Color(white: mode == .dark ? 0.12 : 1))
+      if !modern {
+        ZStack(alignment: .leading) {
+          Text(tr("Help")).fontWeight(.semibold).frame(maxWidth: .infinity)
+          SheetClose(action: { dismiss() }).frame(width: 14, height: 14).padding(.leading, 12)
+        }.frame(height: 30).background(Color(white: mode == .dark ? 0.12 : 1))
+      }
       toolbar
-      Divider()
+      if !modern { Divider() }
       HSplitView {
         if sidebar { navigation }
-        article
+        article.clipShape(RoundedRectangle(cornerRadius: modern ? 15 : 0, style: .continuous))
+          .padding(modern ? 10 : 0)
       }
-    }.frame(width: 770, height: 500).font(.system(size: 12))
-      .background(Color(white: mode == .dark ? 0.165 : 0.941))
-      .onExitCommand { dismiss() }
+    }.frame(width: modern ? 842 : 770, height: modern ? 548 : 500).font(
+      .system(size: modern ? 13 : 12)
+    )
+    .background {
+      if modern {
+        if opaque {
+          Color(nsColor: .windowBackgroundColor)
+        } else {
+          Rectangle().fill(.regularMaterial)
+        }
+      } else {
+        Color(white: mode == .dark ? 0.165 : 0.941)
+      }
+    }
+    .onExitCommand { dismiss() }
   }
 }

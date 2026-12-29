@@ -170,13 +170,68 @@ private enum DialogColors {
   static func input(_ mode: ColorScheme) -> Color { Color(white: mode == .dark ? 0.10 : 1) }
 }
 
+/// Keep the same button roles and hit targets on older deployment targets.
+private struct DialogSurface: ViewModifier {
+  @Environment(\.accessibilityReduceTransparency) private var opaque
+  let prominent: Bool
+
+  @ViewBuilder func body(content: Content) -> some View {
+    #if compiler(>=6.2)
+      if #available(macOS 26, *), !opaque {
+        if prominent {
+          content.glassEffect(.regular.tint(Color.accentColor).interactive(), in: Capsule())
+            .background(Color.accentColor, in: Capsule())
+        } else {
+          content.glassEffect(.regular.interactive(), in: Capsule())
+        }
+      } else {
+        fallback(content)
+      }
+    #else
+      fallback(content)
+    #endif
+  }
+
+  private func fallback(_ content: Content) -> some View {
+    content.background(prominent ? Color.accentColor : Color(nsColor: .controlColor), in: Capsule())
+      .overlay(Capsule().strokeBorder(.primary.opacity(0.10)))
+  }
+}
+
+private struct DialogSection: ViewModifier {
+  @Environment(\.colorScheme) var mode
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+    content.padding(13)
+      .background(Color.white.opacity(mode == .dark ? 0.06 : 0.53), in: shape)
+      .overlay(shape.strokeBorder(.primary.opacity(mode == .dark ? 0.09 : 0.07)))
+  }
+}
+
 struct DialogButton: ButtonStyle {
+  @AppStorage("macOS27Style") private var modern = false
   @Environment(\.colorScheme) var mode
   @Environment(\.isEnabled) var enabled
   var width: CGFloat = 80
   var primary = false
   @State private var hovered = false
-  func makeBody(configuration: Configuration) -> some View {
+  @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+    if modern {
+      configuration.label
+        .font(.system(size: 13, weight: primary ? .semibold : .regular))
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .foregroundStyle(primary || mode == .dark ? Color.white : Color.black)
+        .padding(.horizontal, width < 60 ? 6 : 12)
+        .frame(minWidth: width, minHeight: width < 60 ? 26 : 30)
+        .modifier(DialogSurface(prominent: primary))
+        .contentShape(Capsule())
+        .opacity(enabled ? (configuration.isPressed ? 0.74 : 1) : 0.46)
+    } else {
+      classic(configuration)
+    }
+  }
+
+  private func classic(_ configuration: Configuration) -> some View {
     configuration.label.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 4).frame(
       minWidth: width, minHeight: 24
     )
@@ -260,10 +315,62 @@ struct SheetClose: NSViewRepresentable {
 }
 
 struct DialogWindow: ViewModifier {
+  @AppStorage("macOS27Style") private var modern = false
   @Environment(\.colorScheme) var mode
   @Environment(\.dismiss) var dismiss
+  @Environment(\.accessibilityReduceTransparency) private var opaque
   var title: String
-  func body(content: Content) -> some View {
+  var icon: String?
+
+  private var symbol: String {
+    if let icon { return icon }
+    switch title {
+    case tr("Add to archive"): return "archivebox.fill"
+    case tr("Extract"): return "tray.and.arrow.down.fill"
+    case tr("Benchmark"): return "gauge.with.dots.needle.67percent"
+    case tr("Properties"): return "info.circle.fill"
+    case tr("Folders History"): return "clock.fill"
+    case tr("Last operation"): return "list.bullet.rectangle"
+    case tr("Delete Temporary Files"): return "trash.fill"
+    case tr("Copy"): return "doc.on.doc.fill"
+    case tr("Move"): return "folder.fill"
+    case tr("About 7-Zip"): return "app.fill"
+    default: return "gearshape.fill"
+    }
+  }
+
+  @ViewBuilder func body(content: Content) -> some View {
+    if modern {
+      VStack(spacing: 0) {
+        ZStack(alignment: .leading) {
+          HStack(spacing: 7) {
+            Image(systemName: symbol).symbolRenderingMode(.monochrome)
+              .foregroundStyle(Color.accentColor).accessibilityHidden(true)
+            Text(title).lineLimit(1).minimumScaleFactor(0.76)
+          }
+          .font(.system(size: 15, weight: .semibold))
+          .frame(maxWidth: .infinity).padding(.horizontal, 34)
+          SheetClose(action: { dismiss() }).frame(width: 14, height: 14).padding(.leading, 17)
+        }.frame(height: 48)
+        content.padding(20)
+      }
+      .background {
+        if opaque {
+          Color(nsColor: .windowBackgroundColor)
+        } else {
+          Rectangle().fill(.regularMaterial)
+        }
+      }
+      .font(.system(size: 13))
+      .toggleStyle(.checkbox)
+      .textFieldStyle(.roundedBorder)
+      .buttonStyle(DialogButton())
+    } else {
+      classic(content)
+    }
+  }
+
+  private func classic(_ content: Content) -> some View {
     VStack(spacing: 0) {
       ZStack(alignment: .leading) {
         Text(title).fontWeight(.semibold).frame(maxWidth: .infinity)
@@ -277,12 +384,28 @@ struct DialogWindow: ViewModifier {
 }
 
 private struct DialogMenu<T: Hashable>: View {
+  @AppStorage("macOS27Style") private var modern = false
   @Environment(\.colorScheme) var mode
   @Environment(\.isEnabled) var enabled
   var title: String
   @Binding var value: T
   let items: [(T, String)]
-  var body: some View {
+  var pickerAlignment: Alignment = .trailing
+  @ViewBuilder var body: some View {
+    if modern {
+      Picker(title, selection: $value) {
+        ForEach(items, id: \.0) { item in
+          Text(item.1).lineLimit(1).tag(item.0)
+        }
+      }.labelsHidden().pickerStyle(.menu).buttonStyle(.automatic)
+        .controlSize(.regular).frame(maxWidth: .infinity, alignment: pickerAlignment)
+        .accessibilityLabel(title)
+    } else {
+      classic
+    }
+  }
+
+  private var classic: some View {
     Menu {
       Picker(title, selection: $value) {
         ForEach(items, id: \.0) { item in Text(item.1).tag(item.0) }
@@ -312,6 +435,7 @@ private struct DialogMenu<T: Hashable>: View {
 }
 
 private struct PathEntry: View {
+  @AppStorage("macOS27Style") private var modern = false
   @Binding var path: String
   var folder: Bool
   @State private var recents: [String] = []
@@ -342,7 +466,7 @@ private struct PathEntry: View {
         .disabled(recents.isEmpty).help(tr("Folders History"))
         .accessibilityLabel(tr("Folders History"))
       }.onAppear { recents = history.paths }
-      Button("…") {
+      Button {
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
         if folder {
           let panel = NSOpenPanel()
@@ -358,7 +482,9 @@ private struct PathEntry: View {
           panel.prompt = tr("Choose")
           if panel.runModal() == .OK, let chosen = panel.url { path = chosen.path }
         }
-      }.buttonStyle(DialogButton(width: 34)).help(tr("Browse"))
+      } label: {
+        if modern { Image(systemName: "folder").font(.system(size: 14)) } else { Text("…") }
+      }.buttonStyle(DialogButton(width: 34)).help(tr("Browse")).accessibilityLabel(tr("Browse"))
     }
   }
 }
@@ -374,11 +500,38 @@ private struct PasswordEntry: View {
 }
 
 struct DialogButtons: View {
+  @AppStorage("macOS27Style") private var modern = false
   @Environment(\.dismiss) private var dismiss
   var help: String
   var run: () -> Void
   @State private var showHelp = false
-  var body: some View {
+  var action: String? = nil
+
+  @ViewBuilder var body: some View {
+    if modern {
+      HStack(spacing: 9) {
+        Button {
+          showHelp = true
+        } label: {
+          Image(systemName: "questionmark").font(.system(size: 13, weight: .semibold))
+        }.buttonStyle(DialogButton(width: 26))
+          .help(tr("Help")).accessibilityLabel(tr("Help"))
+          .popover(isPresented: $showHelp) {
+            Text(help).frame(width: 350, alignment: .leading).fixedSize(
+              horizontal: false, vertical: true
+            ).padding()
+          }
+        Spacer()
+        Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+        Button(action ?? tr("OK"), action: run)
+          .buttonStyle(DialogButton(width: 92, primary: true)).keyboardShortcut(.defaultAction)
+      }
+    } else {
+      classic
+    }
+  }
+
+  private var classic: some View {
     HStack {
       Spacer()
       Button(tr("OK"), action: run).buttonStyle(DialogButton(primary: true)).keyboardShortcut(
@@ -394,7 +547,28 @@ struct DialogButtons: View {
   }
 }
 
+private struct SectionHeading: View {
+  @AppStorage("macOS27Style") private var modern = false
+  let title: String
+  let symbol: String
+  var body: some View {
+    if modern {
+      HStack(spacing: 6) {
+        Image(systemName: symbol).foregroundStyle(Color.accentColor).accessibilityHidden(true)
+        Text(tr(title))
+      }.font(.system(size: 13, weight: .semibold))
+    } else {
+      Text(tr(title))
+    }
+  }
+}
+
+private func sectionLabel(_ title: String, symbol: String) -> some View {
+  SectionHeading(title: title, symbol: symbol)
+}
+
 struct ExtractDialog: View {
+  @AppStorage("macOS27Style") private var modern = false
   @State private var path: String
   let onRun: (String, [String], String) -> Void
   @State private var password = ""
@@ -453,9 +627,16 @@ struct ExtractDialog: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      Text(tr("Extract to:"))
-      PathEntry(path: $path, folder: true)
+    VStack(alignment: .leading, spacing: modern ? 15 : 10) {
+      if modern {
+        HStack {
+          Text(tr("Extract to:")).fontWeight(.medium)
+          PathEntry(path: $path, folder: true)
+        }
+      } else {
+        Text(tr("Extract to:"))
+        PathEntry(path: $path, folder: true)
+      }
       HStack(alignment: .top, spacing: 24) {
         VStack(alignment: .leading, spacing: 8) {
           HStack {
@@ -465,7 +646,8 @@ struct ExtractDialog: View {
           Text(tr("Path mode:"))
           DialogMenu(
             title: tr("Path mode"), value: $command,
-            items: [("x", tr("Full pathnames")), ("e", tr("No pathnames"))])
+            items: [("x", tr("Full pathnames")), ("e", tr("No pathnames"))],
+            pickerAlignment: .leading)
           Toggle(tr("Eliminate duplication of root folder"), isOn: $eliminate).disabled(
             command != "x")
           Text(tr("Overwrite mode:"))
@@ -476,21 +658,23 @@ struct ExtractDialog: View {
               ("-aoa", tr("Overwrite without prompt")), ("-aos", tr("Skip existing files")),
               ("-aou", tr("Auto rename")),
               ("-aot", tr("Auto rename existing files")),
-            ])
-        }.frame(width: 290)
-        GroupBox(tr("Password")) {
+            ], pickerAlignment: .leading)
+        }.frame(width: modern ? 305 : 290)
+        GroupBox {
           VStack(alignment: .leading, spacing: 10) {
             PasswordEntry(password: $password, visible: visible)
             Toggle(tr("Show password"), isOn: $visible)
           }.padding(6)
+        } label: {
+          sectionLabel("Password", symbol: "lock.fill")
         }
       }
       Divider()
       DialogButtons(
         help: tr(
           "No pathnames puts all files in one folder. Ask before overwrite lets you replace, skip or rename files when names match."
-        ), run: run)
-    }.frame(width: 589).modifier(DialogWindow(title: tr("Extract")))
+        ), run: run, action: tr("Extract"))
+    }.frame(width: modern ? 625 : 589).modifier(DialogWindow(title: tr("Extract")))
       .alert(tr("Password is too long or contains a line break."), isPresented: $invalidPassword) {
         Button(tr("OK")) {}
       }
@@ -502,6 +686,7 @@ struct ExtractDialog: View {
 }
 
 struct AddDialog: View {
+  @AppStorage("macOS27Style") private var modern = false
   @State private var path: String
   let onRun: (String, [String], String) -> Void
   @State private var format = "7z"
@@ -876,7 +1061,8 @@ struct AddDialog: View {
     -> some View
   {
     HStack {
-      Text(label).lineLimit(2).minimumScaleFactor(0.82).frame(width: 140, alignment: .leading)
+      Text(label).lineLimit(2).minimumScaleFactor(0.82).frame(
+        width: modern ? 153 : 140, alignment: .leading)
       DialogMenu(title: label, value: value, items: items)
     }
   }
@@ -938,7 +1124,7 @@ struct AddDialog: View {
           items: [("", tr("Auto"))]
             + ["10%", "25%", "50%", "75%", "80%", "90%", "100%"].map { ($0, $0) }
         )
-        .frame(width: 72).disabled(!allowsLimit)
+        .frame(width: modern ? 89 : 72).disabled(!allowsLimit)
       }
       HStack {
         Text(tr("Memory usage for Decompressing:"))
@@ -949,7 +1135,8 @@ struct AddDialog: View {
   }
 
   private var compression: some View {
-    VStack(alignment: .leading, spacing: 9) {
+    VStack(alignment: .leading, spacing: modern ? 10 : 9) {
+      if modern { sectionLabel("Compression", symbol: "slider.horizontal.3") }
       row(tr("Archive format:"), $format, Self.formats.map { ($0, $0) })
         .onChange(of: format) { old, new in changeFormat(from: old, to: new) }
       row(tr("Compression level:"), $level, levels).disabled(!compressible)
@@ -982,26 +1169,53 @@ struct AddDialog: View {
         [(0, tr("Auto") + " / \(processors)")] + (1...processors).map { ($0, String($0)) }
       )
       .disabled(!compressible || level == 0 || format == "gzip" || method == "Copy")
-      memoryRows
-      Text(tr("Split to volumes, bytes:"))
-      HStack {
-        TextField(tr("e.g. 100M"), text: $volumes)
-        Menu("") {
-          Button(tr("Do not split")) { volumes = "" }
-          ForEach(DialogVolume.presets, id: \.self) { size in
-            Button(size) { volumes = size }
-          }
-        }.menuStyle(.borderlessButton).buttonStyle(.plain).frame(width: 26)
-      }.disabled(format == "hash").help(
-        tr("Separate sizes with spaces. The final size repeats."))
-      Text(tr("Parameters:"))
-      if sfx {
-        TextField(tr("Managed by 7z.sfx"), text: .constant("")).disabled(true)
+      if modern {
+        Divider()
+        memoryRows.font(.system(size: 12)).foregroundStyle(.secondary)
+        Divider()
+        HStack {
+          Text(tr("Split to volumes, bytes:")).lineLimit(2).minimumScaleFactor(0.82)
+            .frame(width: 153, alignment: .leading)
+          volumeInput
+        }
+        HStack {
+          Text(tr("Parameters:")).frame(width: 153, alignment: .leading)
+          parameterInput
+        }
       } else {
-        TextField(tr("e.g. mc=32"), text: $parameters)
+        memoryRows
+        Text(tr("Split to volumes, bytes:"))
+        volumeInput
+        Text(tr("Parameters:"))
+        parameterInput
+        optionsButton
       }
-      Button(tr("Options…")) { options = true }.popover(isPresented: $options) { advanced }
-    }.frame(width: 330)
+    }.frame(width: modern ? 344 : 330)
+  }
+
+  private var volumeInput: some View {
+    HStack {
+      TextField(tr("e.g. 100M"), text: $volumes)
+      Menu("") {
+        Button(tr("Do not split")) { volumes = "" }
+        ForEach(DialogVolume.presets, id: \.self) { size in
+          Button(size) { volumes = size }
+        }
+      }.menuStyle(.borderlessButton).buttonStyle(.plain).frame(width: 26)
+    }.disabled(format == "hash").help(
+      tr("Separate sizes with spaces. The final size repeats."))
+  }
+
+  @ViewBuilder private var parameterInput: some View {
+    if sfx {
+      TextField(tr("Managed by 7z.sfx"), text: .constant("")).disabled(true)
+    } else {
+      TextField(tr("e.g. mc=32"), text: $parameters)
+    }
+  }
+
+  private var optionsButton: some View {
+    Button(tr("Options…")) { options = true }.popover(isPresented: $options) { advanced }
   }
 
   private var advanced: some View {
@@ -1040,14 +1254,16 @@ struct AddDialog: View {
           ("", tr("Relative pathnames")), ("-spf2", tr("Full pathnames")),
           ("-spf", tr("Absolute pathnames")),
         ])
-      GroupBox(tr("Options")) {
+      GroupBox {
         VStack(alignment: .leading, spacing: 9) {
           sfxControls
           Toggle(tr("Compress shared files"), isOn: $shared)
           Toggle(tr("Delete files after compression"), isOn: $delete).disabled(format == "hash")
         }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
+      } label: {
+        sectionLabel("Options", symbol: "switch.2")
       }
-      GroupBox(tr("Encryption")) {
+      GroupBox {
         VStack(alignment: .leading, spacing: 8) {
           Text(tr("Enter password:"))
           PasswordEntry(password: $password, visible: visible)
@@ -1065,25 +1281,35 @@ struct AddDialog: View {
           Toggle(tr("Encrypt file names"), isOn: $headers).disabled(
             format != "7z" || password.isEmpty)
         }.padding(6)
-      }.disabled(!encryptable && password.isEmpty && repeatPassword.isEmpty)
-    }.frame(width: 346)
+      } label: {
+        sectionLabel("Encryption", symbol: "lock.fill")
+      }
+      .disabled(!encryptable && password.isEmpty && repeatPassword.isEmpty)
+    }.frame(width: modern ? 368 : 346)
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: modern ? 16 : 12) {
       HStack {
-        Text(tr("Archive:"))
+        Text(tr("Archive:")).fontWeight(modern ? .medium : nil)
         PathEntry(path: $path, folder: false)
       }
-      HStack(alignment: .top, spacing: 24) {
-        compression
+      HStack(alignment: .top, spacing: modern ? 18 : 24) {
+        if modern {
+          compression.modifier(DialogSection())
+        } else {
+          compression
+        }
         settings
       }
       Divider()
-      DialogButtons(
-        help: tr(
-          "7z and zip support encryption. For gzip, bzip2 and xz choose a single file. Use K, M, G or T for volumes. Separate sizes with spaces, e.g. 10M 100M. The final size repeats. Enter method options separated by spaces, without -m."
-        ), run: validate)
+      HStack {
+        if modern { optionsButton }
+        DialogButtons(
+          help: tr(
+            "7z and zip support encryption. For gzip, bzip2 and xz choose a single file. Use K, M, G or T for volumes. Separate sizes with spaces, e.g. 10M 100M. The final size repeats. Enter method options separated by spaces, without -m."
+          ), run: validate, action: tr("Add"))
+      }
     }.modifier(DialogWindow(title: tr("Add to archive")))
       .alert(message, isPresented: $warning) { Button(tr("OK")) {} }
       .alert(tr("Split to volumes, bytes:"), isPresented: $tinyVolume) {

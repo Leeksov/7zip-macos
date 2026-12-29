@@ -59,6 +59,7 @@ private struct TransferSummary {
 }
 
 struct TransferDialog: View {
+  @AppStorage("macOS27Style") private var modern = false
   let sources: [String]
   let initial: String
   let move: Bool
@@ -108,7 +109,7 @@ struct TransferDialog: View {
   }
 
   private var controls: some View {
-    HStack(spacing: 5) {
+    HStack(spacing: modern ? 9 : 5) {
       HStack(spacing: 0) {
         TextField("", text: $destination)
           .focused($editing)
@@ -130,9 +131,64 @@ struct TransferDialog: View {
         .disabled(recents.isEmpty).help(tr("Folders History")).accessibilityLabel(
           tr("Folders History"))
       }
-      Button("…", action: browse).buttonStyle(DialogButton(width: 34))
+      Button(action: browse) {
+        if modern {
+          Image(systemName: "folder").font(.body.weight(.medium))
+        } else {
+          Text(verbatim: "…")
+        }
+      }.buttonStyle(DialogButton(width: modern ? 42 : 34))
         .help(tr("Browse")).accessibilityLabel(tr("Browse"))
     }
+  }
+
+  private var modernDetails: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      if let summary {
+        HStack(spacing: 16) {
+          if summary.folders > 0 {
+            Label(tr("Folders") + ": " + summary.folders.formatted(), systemImage: "folder")
+          }
+          if summary.files > 0 {
+            Label(tr("Files") + ": " + summary.files.formatted(), systemImage: "doc")
+          }
+          if summary.missing > 0 {
+            Label(
+              tr("Unknown") + ": " + summary.missing.formatted(), systemImage: "questionmark.circle"
+            )
+          }
+          Spacer()
+          Text(ByteCountFormatter.string(fromByteCount: summary.bytes, countStyle: .file))
+            .help(summary.bytes.formatted() + " B")
+        }.font(.callout.weight(.medium)).monospacedDigit()
+        if let source = summary.directory {
+          Text(verbatim: source).lineLimit(1).truncationMode(.middle).font(.callout)
+            .foregroundStyle(.secondary).textSelection(.enabled)
+        }
+        Divider()
+        ScrollView {
+          VStack(alignment: .leading, spacing: 7) {
+            ForEach(summary.names.indices, id: \.self) { i in
+              if i < sources.count {
+                HStack(spacing: 7) {
+                  Image(nsImage: NSWorkspace.shared.icon(forFile: sources[i]))
+                    .resizable().frame(width: 16, height: 16).accessibilityHidden(true)
+                  Text(verbatim: summary.names[i]).lineLimit(1).truncationMode(.middle)
+                    .help(sources[i]).textSelection(.enabled)
+                }
+              } else {
+                Text("…").foregroundStyle(.secondary)
+              }
+            }
+          }.frame(maxWidth: .infinity, alignment: .leading)
+        }.frame(height: CGFloat(max(1, min(summary.names.count, 6))) * 23)
+      } else {
+        ProgressView().controlSize(.small).frame(maxWidth: .infinity)
+      }
+    }.padding(14).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+      .overlay(
+        RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.08)).allowsHitTesting(
+          false))
   }
 
   private var details: some View {
@@ -164,18 +220,24 @@ struct TransferDialog: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 7) {
-      Text(move ? tr("Move to:") : tr("Copy to:"))
+    VStack(alignment: .leading, spacing: modern ? 12 : 7) {
+      Text(move ? tr("Move to:") : tr("Copy to:")).fontWeight(modern ? .medium : nil)
       controls
-      details
+      if modern { modernDetails } else { details }
       if sources.count == 1 {
         Text(tr("End a new folder path with /, or enter a new file name."))
           .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       HStack(spacing: 7) {
-        Button(tr("Copy Path")) {
+        Button {
           NSPasteboard.general.clearContents()
           NSPasteboard.general.setString(destination, forType: .string)
+        } label: {
+          if modern {
+            Label(tr("Copy Path"), systemImage: "doc.on.doc")
+          } else {
+            Text(tr("Copy Path"))
+          }
         }.disabled(destination.isEmpty)
         Spacer()
         Button(tr("OK"), action: submit).keyboardShortcut(.defaultAction)
@@ -183,7 +245,7 @@ struct TransferDialog: View {
         Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
       }
     }
-    .frame(width: 500)
+    .frame(width: modern ? 530 : 500)
     .modifier(DialogWindow(title: move ? tr("Move") : tr("Copy")))
     .onAppear {
       destination =

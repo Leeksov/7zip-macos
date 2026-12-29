@@ -104,6 +104,8 @@ struct Bar: View {
   @ObservedObject var p: Panel
   @Binding var dual: Bool
   @Binding var theme: Int
+  var canShowPlaces = false
+  @AppStorage("macOS27Style") private var modern = false
   @AppStorage("language") var language = "en"
 
   @AppStorage("restorePanels") var restorePanels = true
@@ -139,6 +141,77 @@ struct Bar: View {
     default: p.info()
     }
   }
+  @ViewBuilder var viewItems: some View {
+    Picker(tr("View mode"), selection: $p.viewMode) {
+      Text(tr("Large Icons")).tag(1)
+      Text(tr("Small Icons")).tag(2)
+      Text(tr("List")).tag(3)
+      Text(tr("Details")).tag(4)
+    }.pickerStyle(.inline)
+    Divider()
+    SortCommands(archive: p.inside)
+    Divider()
+    Toggle(
+      tr("Flat View"),
+      isOn: Binding(
+        get: { p.flat },
+        set: {
+          p.flat = $0
+          if p.inside { p.display(p.prefix) } else { p.refresh() }
+        }))
+    Toggle(tr("2 Panels") + "\tF9", isOn: $dual)
+    TimeCommands()
+    Menu(tr("Toolbars")) {
+      Toggle(tr("Archive Toolbar"), isOn: $arcBar)
+      Toggle(tr("Standard Toolbar"), isOn: $fileBar)
+      Divider()
+      Toggle(tr("Large Buttons"), isOn: $big)
+      Toggle(tr("Show Buttons Text"), isOn: $labels)
+    }
+    Divider()
+    Button(tr("Open Root Folder")) { p.navigate("/") }
+    Button(tr("Up One Level")) { p.up() }
+    Button(tr("Folders History") + "…\t⌥F12") { p.sheet = .foldersHistory }
+    Toggle(tr("Restore folders on launch"), isOn: $restorePanels)
+    Toggle(tr("Auto Refresh"), isOn: $p.autoRefresh)
+    Button(tr("Refresh")) { p.refresh() }.keyboardShortcut("r")
+    Divider()
+    Picker(tr("Theme"), selection: $theme) {
+      Text(tr("System default")).tag(0)
+      Text(tr("Light")).tag(1)
+      Text(tr("Dark")).tag(2)
+    }
+  }
+  @ViewBuilder var toolsItems: some View {
+    Button(tr("Options…")) { p.sheet = .settings }
+    Menu(language == "en" ? "Language" : tr("Language") + " / Language") {
+      Picker(tr("Language"), selection: $language) {
+        ForEach(Languages.options, id: \.0) { item in Text(item.1).tag(item.0) }
+      }.pickerStyle(.inline)
+    }
+    Divider()
+    Toggle(
+      tr("Show hidden files"),
+      isOn: Binding(
+        get: { p.hidden },
+        set: {
+          p.hidden = $0
+          UserDefaults.standard.set($0, forKey: "hidden")
+          p.refresh()
+        }))
+    Button(tr("Last operation…")) { p.sheet = .lastOperation }.disabled(
+      p.lastOperationLog.isEmpty)
+    Button(tr("Benchmark")) { p.sheet = .benchmark }
+    Divider()
+    Button(tr("Recover unsaved edits…")) { servicesForRecovery() }.disabled(
+      p.unsavedFiles.isEmpty)
+    Button(tr("Delete Temporary Files…")) { p.sheet = .temporary }
+  }
+  @ViewBuilder var helpItems: some View {
+    Button(tr("Contents") + "…\tF1") { p.sheet = .help }
+    Divider()
+    Button(tr("About 7-Zip…")) { p.sheet = .about }
+  }
   var menu: some View {
     HStack(spacing: 0) {
       Menu(tr("File")) {
@@ -148,81 +221,26 @@ struct Bar: View {
       }.classicMenu()
       SelectionCommands(panel: p)
       Menu(tr("View")) {
-        Picker(tr("View mode"), selection: $p.viewMode) {
-          Text(tr("Large Icons")).tag(1)
-          Text(tr("Small Icons")).tag(2)
-          Text(tr("List")).tag(3)
-          Text(tr("Details")).tag(4)
-        }.pickerStyle(.inline)
-        Divider()
-        SortCommands(archive: p.inside)
-        Divider()
-        Toggle(
-          tr("Flat View"),
-          isOn: Binding(
-            get: { p.flat },
-            set: {
-              p.flat = $0
-              if p.inside { p.display(p.prefix) } else { p.refresh() }
-            }))
-        Toggle(tr("2 Panels") + "\tF9", isOn: $dual)
-        TimeCommands()
-        Menu(tr("Toolbars")) {
-          Toggle(tr("Archive Toolbar"), isOn: $arcBar)
-          Toggle(tr("Standard Toolbar"), isOn: $fileBar)
-          Divider()
-          Toggle(tr("Large Buttons"), isOn: $big)
-          Toggle(tr("Show Buttons Text"), isOn: $labels)
-        }
-        Divider()
-        Button(tr("Open Root Folder")) { p.navigate("/") }
-        Button(tr("Up One Level")) { p.up() }
-        Button(tr("Folders History") + "…\t⌥F12") { p.sheet = .foldersHistory }
-        Toggle(tr("Restore folders on launch"), isOn: $restorePanels)
-        Toggle(tr("Auto Refresh"), isOn: $p.autoRefresh)
-        Button(tr("Refresh")) { p.refresh() }.keyboardShortcut("r")
-        Divider()
-        Picker(tr("Theme"), selection: $theme) {
-          Text(tr("System default")).tag(0)
-          Text(tr("Light")).tag(1)
-          Text(tr("Dark")).tag(2)
-        }
+        viewItems
       }.classicMenu()
       FavoriteSlots(panel: p)
       Menu(tr("Tools")) {
-        Button(tr("Options…")) { p.sheet = .settings }.keyboardShortcut(",")
-        Menu(language == "en" ? "Language" : tr("Language") + " / Language") {
-          Picker(tr("Language"), selection: $language) {
-            ForEach(Languages.options, id: \.0) { item in Text(item.1).tag(item.0) }
-          }.pickerStyle(.inline)
-        }
-        Divider()
-        Toggle(
-          tr("Show hidden files"),
-          isOn: Binding(
-            get: { p.hidden },
-            set: {
-              p.hidden = $0
-              UserDefaults.standard.set($0, forKey: "hidden")
-              p.refresh()
-            }))
-        Button(tr("Last operation…")) { p.sheet = .lastOperation }.disabled(
-          p.lastOperationLog.isEmpty)
-        Button(tr("Benchmark")) { p.sheet = .benchmark }
-        Divider()
-        Button(tr("Recover unsaved edits…")) { servicesForRecovery() }.disabled(
-          p.unsavedFiles.isEmpty)
-        Button(tr("Delete Temporary Files…")) { p.sheet = .temporary }
+        toolsItems
       }.classicMenu()
       Menu(tr("Help")) {
-        Button(tr("Contents") + "…\tF1") { p.sheet = .help }
-        Divider()
-        Button(tr("About 7-Zip…")) { p.sheet = .about }
+        helpItems
       }.classicMenu()
       Spacer()
     }.frame(height: 22).padding(.leading, 4).background(Color(nsColor: .textBackgroundColor))
   }
   var body: some View {
+    if modern {
+      GlassBar(bar: self, canShowPlaces: canShowPlaces)
+    } else {
+      classicBar
+    }
+  }
+  private var classicBar: some View {
     VStack(spacing: 0) {
       menu
       Divider()
@@ -252,8 +270,11 @@ struct Bar: View {
   }
 }
 struct Pane: View {
+  @AppStorage("macOS27Style") private var modern = false
+  @AppStorage("dual") private var dual = false
   @ObservedObject var p: Panel
   @State var preferencesVersion = 0
+  @State private var paneWidth: CGFloat = 900
   let active: Bool
   let activate: () -> Void
   private func drop(_ files: [URL], _ folder: Entry?) -> Bool {
@@ -264,12 +285,14 @@ struct Pane: View {
   var body: some View {
     VStack(spacing: 0) {
       LocationBar(panel: p, active: active, activate: activate)
+        .padding(.horizontal, modern ? 2 : 0).padding(.bottom, modern ? 8 : 0)
       Group {
         if p.viewMode == 4 {
           Listing(
             rows: p.rows, selection: $p.selection, archive: p.inside, open: { p.open($0) },
             up: p.up, remove: p.remove, activate: activate,
-            promise: { ArchivePromise(panel: p, member: $0)?.provider() }, dropInto: drop)
+            promise: { ArchivePromise(panel: p, member: $0)?.provider() }, dropInto: drop,
+            paneWidth: paneWidth)
         } else {
           IconListing(
             rows: p.rows, selection: $p.selection, mode: p.viewMode, open: { p.open($0) }, up: p.up,
@@ -278,46 +301,69 @@ struct Pane: View {
         }
       }
       .id(preferencesVersion)
+      .background {
+        GeometryReader { geo in
+          Color.clear.onChange(of: geo.size.width, initial: true) { _, width in
+            if width > 0 { paneWidth = width }
+          }
+        }
+      }
+      .clipShape(RoundedRectangle(cornerRadius: modern ? 15 : 0, style: .continuous))
       .contextMenu {
         ArchiveMenu(p: p)
         Divider()
         FileMenu(p: p)
         SystemActions(p: p)
       }.disabled(p.busy || p.loading)
-      .overlay(Rectangle().strokeBorder(Color.gray.opacity(0.5)).allowsHitTesting(false))
+      .overlay {
+        RoundedRectangle(cornerRadius: modern ? 15 : 0, style: .continuous)
+          .strokeBorder(
+            modern
+              ? (active && dual ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.12))
+              : Color.gray.opacity(0.5), lineWidth: modern && dual && active ? 1.5 : 1
+          )
+          .allowsHitTesting(false)
+      }
       .dropDestination(for: URL.self) { urls, _ in
         guard !p.busy, !p.loading, !urls.isEmpty else { return false }
         activate()
         p.add(urls.map(\.path))
         return true
       }
-      HStack(spacing: 6) {
-        if p.busy {
-          ProgressView().controlSize(.small)
-          Text(String(p.status.split(whereSeparator: { $0 == "\u{8}" || $0.isNewline }).last ?? ""))
+      if modern {
+        StatusStrip(panel: p)
+      } else {
+        HStack(spacing: 6) {
+          if p.busy {
+            ProgressView().controlSize(.small)
+            Text(
+              String(p.status.split(whereSeparator: { $0 == "\u{8}" || $0.isNewline }).last ?? "")
+            )
             .lineLimit(1).truncationMode(
               .middle)
-          Spacer()
-          Button(tr("Cancel")) { p.engine.cancel() }.controlSize(.small)
-        } else {
-          Text("\(p.selection.count) / \(p.rows.count)").frame(minWidth: 165, alignment: .leading)
-          Divider()
-          Text(
-            p.selection.isEmpty
-              ? ""
-              : p.selected.reduce(Int64(0)) {
-                min(Int64.max - max(0, $1.size), $0) + max(0, $1.size)
-              }.formatted()
-          ).frame(minWidth: 90, alignment: .leading)
-          Divider()
-          Text(p.selection.count == 1 ? p.selected.first?.modified ?? "" : "").frame(
-            minWidth: 92, alignment: .leading)
-          Divider()
-          Text(p.selection.count == 1 ? p.selected.first?.name ?? "" : "").lineLimit(1)
-          Spacer(minLength: 0)
-        }
-      }.padding(.horizontal, 6).frame(height: 22)
+            Spacer()
+            Button(tr("Cancel")) { p.engine.cancel() }.controlSize(.small)
+          } else {
+            Text("\(p.selection.count) / \(p.rows.count)").frame(minWidth: 165, alignment: .leading)
+            Divider()
+            Text(
+              p.selection.isEmpty
+                ? ""
+                : p.selected.reduce(Int64(0)) {
+                  min(Int64.max - max(0, $1.size), $0) + max(0, $1.size)
+                }.formatted()
+            ).frame(minWidth: 90, alignment: .leading)
+            Divider()
+            Text(p.selection.count == 1 ? p.selected.first?.modified ?? "" : "").frame(
+              minWidth: 92, alignment: .leading)
+            Divider()
+            Text(p.selection.count == 1 ? p.selected.first?.name ?? "" : "").lineLimit(1)
+            Spacer(minLength: 0)
+          }
+        }.padding(.horizontal, 6).frame(height: 22)
+      }
     }.frame(minWidth: 350)
+      .padding(.horizontal, modern && dual ? 5 : 0)
       .overlay {
         if p.busy {
           OperationProgress(
@@ -373,6 +419,7 @@ struct Pane: View {
               Text(p.report).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
                 .padding(10)
             }.background(Color(nsColor: .textBackgroundColor))
+              .clipShape(RoundedRectangle(cornerRadius: modern ? 12 : 0))
             Button(tr("Close")) { p.sheet = nil }.keyboardShortcut(.defaultAction)
           }.padding().frame(width: 630, height: 400)
         }
@@ -380,6 +427,10 @@ struct Pane: View {
   }
 }
 struct Root: View {
+  @AppStorage("macOS27Style") private var modern = false
+  @AppStorage("showPlaces") private var showPlaces = true
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
   @EnvironmentObject var services: FinderServices
   @AppStorage("hidden") var hidden = false
   @StateObject var left = Panel()
@@ -392,21 +443,40 @@ struct Root: View {
   @State private var didLaunch = false
   @Environment(\.colorScheme) var mode
   var p: Panel { second && dual ? right : left }
+  private var modernTitle: String {
+    let path = p.inside ? p.archive : p.directory
+    return (path == "/" ? tr("Computer") : (path as NSString).lastPathComponent) + " — 7-Zip"
+  }
   var body: some View {
-    VStack(spacing: 0) {
-      Bar(p: p, dual: $dual, theme: $theme)
-      HSplitView {
-        Pane(p: left, active: !dual || !second) { second = false }
-        if dual { Pane(p: right, active: second) { second = true } }
-      }
+    GeometryReader { bounds in
+      let wide = bounds.size.width >= (dual ? 1000 : 820)
+      VStack(spacing: 0) {
+        Bar(p: p, dual: $dual, theme: $theme, canShowPlaces: wide)
+        HStack(alignment: .top, spacing: 0) {
+          if modern && wide && showPlaces {
+            Places(panel: p)
+              .padding(.trailing, dual ? 7 : 12).padding(.bottom, 12)
+              .transition(.move(edge: .leading).combined(with: .opacity))
+          }
+          HSplitView {
+            Pane(p: left, active: !dual || !second) { second = false }
+            if dual { Pane(p: right, active: second) { second = true } }
+          }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.padding(.horizontal, modern ? (dual ? 9 : 14) : 0)
+          .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: showPlaces)
+      }.frame(width: bounds.size.width, height: bounds.size.height)
+        .background {
+          if modern { WorkspaceBackground() } else { Color(white: mode == .dark ? 0.165 : 0.941) }
+        }
     }.id(language).environment(\.locale, Languages.locale)
       .environment(
         \.layoutDirection,
         Languages.locale.language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
       )
-      .font(.system(size: 12)).background(Color(white: mode == .dark ? 0.165 : 0.941))
+      .font(.system(size: modern ? 13 : 12))
+      .focusedSceneObject(p)
       .frame(minWidth: dual ? 750 : 625, minHeight: 345).navigationTitle(
-        p.address.isEmpty ? "7-Zip" : p.address + "  -  7-Zip"
+        p.address.isEmpty ? "7-Zip" : modern ? modernTitle : p.address + "  -  7-Zip"
       )
       .preferredColorScheme(theme == 0 ? nil : theme == 1 ? .light : .dark)
       .onAppear {
@@ -438,6 +508,10 @@ struct Root: View {
           let option = event.modifierFlags.contains(.option)
           let command = event.modifierFlags.contains(.command)
           let shift = event.modifierFlags.contains(.shift)
+          if command && event.keyCode == 43 && !p.busy && !p.loading {
+            p.sheet = .settings
+            return nil
+          }
           if (command && event.keyCode == 37) || (option && [122, 120].contains(event.keyCode)) {
             let target = command ? p : (event.keyCode == 120 ? right : left)
             if target === right && !dual { dual = true }
@@ -555,5 +629,6 @@ struct Root: View {
   var body: some Scene {
     Window("7-Zip", id: "main") { Root().environmentObject(services) }
       .windowStyle(.titleBar).defaultSize(width: 975, height: 620)
+      .commands { WorkspaceCommands() }
   }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct FinderOptions: View {
   @Binding var draft: FinderPreferences
+  @AppStorage("macOS27Style") private var modern = false
   @Environment(\.colorScheme) var colors
   @State private var active = FIFinderSyncController.isExtensionEnabled
   private var entries: [(String, String)] {
@@ -32,7 +33,7 @@ struct FinderOptions: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: modern ? 10 : 6) {
       HStack {
         Toggle(
           tr("Integrate 7-Zip to shell context menu"),
@@ -56,11 +57,16 @@ struct FinderOptions: View {
                 set: { enabled in
                   if enabled { draft.disabled.remove(key) } else { draft.disabled.insert(key) }
                 })
-            ).lineLimit(1).frame(height: 17)
+            ).lineLimit(1).frame(height: modern ? 24 : 17)
           }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(5)
-      }.background(Color(white: colors == .dark ? 0.125 : 1))
-        .overlay(Rectangle().strokeBorder(.gray.opacity(0.65)))
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(modern ? 10 : 5)
+      }.background(
+        modern ? Color(nsColor: .textBackgroundColor) : Color(white: colors == .dark ? 0.125 : 1)
+      )
+      .clipShape(RoundedRectangle(cornerRadius: modern ? 12 : 0))
+      .overlay(
+        RoundedRectangle(cornerRadius: modern ? 12 : 0).strokeBorder(
+          .gray.opacity(modern ? 0.25 : 0.65)))
     }.onReceive(
       NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
     ) { _ in

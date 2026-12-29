@@ -335,6 +335,7 @@ final class BenchmarkSession: ObservableObject {
 }
 
 struct Benchmark: View {
+  @AppStorage("macOS27Style") private var modern = false
   @Environment(\.dismiss) private var dismiss
   @Environment(\.colorScheme) private var theme
   @StateObject private var task: BenchmarkSession
@@ -520,14 +521,158 @@ struct Benchmark: View {
       }.onChange(of: report) { _, _ in
         if task.finished { reader.scrollTo("end", anchor: .bottom) }
       }
-    }.frame(width: 223, height: 399)
+    }.frame(width: 223, height: modern ? 305 : 399)
+  }
+
+  private func nativePicker(
+    _ title: String, _ field: WritableKeyPath<BenchmarkSettings, Int>,
+    _ values: [Int], _ label: @escaping (Int) -> String
+  ) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(tr(title)).font(.caption).foregroundStyle(.secondary)
+        .lineLimit(1).minimumScaleFactor(0.7)
+      Picker(
+        tr(title),
+        selection: Binding(
+          get: { task.settings[keyPath: field] },
+          set: { newValue in
+            guard newValue != task.settings[keyPath: field] else { return }
+            task.settings[keyPath: field] = newValue
+            task.start()
+          })
+      ) {
+        ForEach(values, id: \.self) { value in Text(label(value)).tag(value) }
+      }.labelsHidden().pickerStyle(.menu).buttonStyle(.automatic)
+    }.frame(width: 128, alignment: .leading)
+  }
+
+  private var modernControls: some View {
+    HStack(alignment: .bottom, spacing: 12) {
+      nativePicker(
+        "Dictionary size:", \.bytes, BenchmarkSettings.dictionaries, BenchmarkSettings.label)
+      nativePicker("Number of CPU threads:", \.threads, BenchmarkSettings.threadsList, String.init)
+      nativePicker("Passes:", \.passes, BenchmarkSettings.counts, String.init)
+      Spacer(minLength: 4)
+      VStack(alignment: .leading, spacing: 5) {
+        Text(tr("Memory usage:")).font(.caption).foregroundStyle(.secondary)
+        Text(task.report.ramLabel).monospacedDigit()
+          .foregroundStyle(
+            task.report.required > 0 && !task.report.fits ? Color.red : Color.primary
+          )
+          .lineLimit(1).minimumScaleFactor(0.75)
+      }.padding(.bottom, 5)
+      Button {
+        task.start()
+      } label: {
+        Label(tr("Restart"), systemImage: "arrow.clockwise")
+      }
+      .buttonStyle(.borderedProminent)
+      Button {
+        task.stop()
+      } label: {
+        Label(tr("Stop"), systemImage: "stop.fill")
+      }
+      .buttonStyle(.bordered).disabled(!task.running)
+    }
+  }
+
+  private func metrics(
+    _ title: String, _ symbol: String, _ current: BenchmarkSample, _ average: BenchmarkSample
+  ) -> some View {
+    VStack(alignment: .leading, spacing: 9) {
+      Label(tr(title), systemImage: symbol).font(.headline).foregroundStyle(.tint)
+      HStack {
+        Text(tr("Current")).foregroundStyle(.secondary)
+        Spacer(minLength: 0)
+        cells(current.fields)
+      }
+      Divider()
+      HStack {
+        Text(tr("Resulting")).fontWeight(.medium)
+        Spacer(minLength: 0)
+        cells(average.fields)
+      }
+    }.lineLimit(1).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).padding(13)
+      .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15))
+      .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.quaternary))
+  }
+
+  private var modernSummary: some View {
+    let combined = task.finished ? task.report.encoding + task.report.decoding : BenchmarkSample()
+    return VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Label(tr("Total Rating"), systemImage: "gauge.with.dots.needle.67percent").font(.headline)
+        Spacer()
+        Text("\(task.report.completed) / \(task.settings.passes)").monospacedDigit()
+        TimelineView(.periodic(from: task.started, by: 1)) { context in
+          let elapsed =
+            task.running ? max(0, context.date.timeIntervalSince(task.started)) : task.elapsed
+          Text(String(format: "%.1f s", elapsed)).monospacedDigit().foregroundStyle(.secondary)
+            .help(tr("Elapsed time:"))
+        }
+      }
+      ProgressView(
+        value: min(Double(task.report.completed), Double(task.settings.passes)),
+        total: Double(task.settings.passes)
+      )
+      .progressViewStyle(.linear)
+      HStack {
+        Image(systemName: "cpu").foregroundStyle(.secondary)
+        Text(task.report.cpu).lineLimit(1).truncationMode(.middle)
+        Spacer()
+        cells(combined.fields, first: 2).fontWeight(.semibold)
+      }.font(.system(size: 12))
+    }.padding(13).background(
+      Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 15))
+  }
+
+  private var modernContent: some View {
+    let titles = [
+      tr("Size"), tr("Speed:").trimmingCharacters(in: CharacterSet(charactersIn: ":")),
+      tr("CPU Usage"), tr("Rating / Usage"), tr("Rating"),
+    ]
+    return VStack(alignment: .leading, spacing: 14) {
+      modernControls
+      HStack(alignment: .top, spacing: 14) {
+        VStack(spacing: 10) {
+          cells(titles).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(
+            horizontal: false, vertical: true
+          )
+          .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 13)
+          metrics(
+            "Compressing", "arrow.down.right.and.arrow.up.left", task.report.currentEncode,
+            task.report.encoding)
+          metrics(
+            "Decompressing", "arrow.up.left.and.arrow.down.right", task.report.currentDecode,
+            task.report.decoding)
+          modernSummary
+        }.frame(width: 608)
+        VStack(alignment: .leading, spacing: 10) {
+          Label(tr("Benchmark"), systemImage: "waveform.path.ecg").font(.headline)
+          output
+        }.padding(12)
+          .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15))
+          .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.quaternary))
+      }
+      if !task.error.isEmpty {
+        Text(task.error).foregroundStyle(.red).lineLimit(2).help(task.error)
+      }
+      VStack(alignment: .leading, spacing: 3) {
+        Text(ProcessInfo.processInfo.operatingSystemVersionString + "  ·  " + task.report.version)
+        Text(featureLabel).lineLimit(1).truncationMode(.middle).help(task.report.features)
+      }.foregroundStyle(.secondary).font(.caption)
+    }.font(.system(size: 13)).frame(width: 869)
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(alignment: .top, spacing: 14) {
-        stats
-        output
+    VStack(alignment: .leading, spacing: modern ? 16 : 8) {
+      if modern {
+        modernContent
+      } else {
+        HStack(alignment: .top, spacing: 14) {
+          stats
+          output
+        }
       }
       HStack {
         Button(tr("Copy")) {
@@ -555,7 +700,7 @@ struct Benchmark: View {
           task.stop()
           dismiss()
         }.keyboardShortcut(.cancelAction)
-        Spacer().frame(width: 223)
+        if !modern { Spacer().frame(width: 223) }
       }
     }.modifier(DialogWindow(title: tr("Benchmark")))
       .onAppear { if autoStart { task.launch() } }

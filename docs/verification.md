@@ -22,6 +22,7 @@ Build with `./build.sh` first. The tests use the executable bundled in the app. 
 | `./Tests/Overwrite.sh` | Plain ZIP, AES ZIP and both 7z header modes with single-character passwords, skip, replace, rename, pause and cancellation | 32 passed |
 | `./Tests/Editor.sh` | Text encodings, save conflicts, paging, byte boundaries and hex view | Passed |
 | `./Tests/Volumes.sh` | Numbered and alphabetic suffixes, missing parts, existing outputs and rollover | Passed |
+| `./Tests/Appearance.sh` | Switch interfaces while a window is open, keep the selected entry, preview, apply and cancel in a private settings domain | Passed |
 | `./Tests/Listing.sh` | Metadata values, background sorting, selection and column visibility | Passed |
 | `./Tests/Clipboard.sh` | Private pasteboard, local cut, archive copy, stale files and cross-folder insertion | Passed |
 | `./Tests/Members.sh` | Diff and hashes inside ZIP and encrypted 7z, path and link handling | Passed |

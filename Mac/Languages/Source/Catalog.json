@@ -152,6 +152,22 @@
   "Anti": {
     "id": 1021
   },
+  "Applications": {
+    "de": "Programme",
+    "es": "Aplicaciones",
+    "fr": "Applications",
+    "it": "Applicazioni",
+    "ja": "アプリケーション",
+    "ko": "응용 프로그램",
+    "nl": "Apps",
+    "pl": "Aplikacje",
+    "pt-br": "Aplicativos",
+    "ru": "Программы",
+    "tr": "Uygulamalar",
+    "uk": "Програми",
+    "zh-cn": "应用程序",
+    "zh-tw": "應用程式"
+  },
   "Apply": {
     "de": "Übernehmen",
     "es": "Aplicar",
@@ -579,7 +595,8 @@
     "id": 3905
   },
   "Computer": {
-    "id": 7100
+    "id": 7100,
+    "ru": "Компьютер"
   },
   "Confirm File Copy": {
     "id": 6010
@@ -866,11 +883,14 @@
     "it": "Scrivania",
     "ja": "デスクトップ",
     "ko": "데스크탑",
+    "nl": "Bureaublad",
     "pl": "Biurko",
     "pt-br": "Mesa",
     "ru": "Рабочий стол",
+    "tr": "Masaüstü",
     "uk": "Робочий стіл",
-    "zh-cn": "桌面"
+    "zh-cn": "桌面",
+    "zh-tw": "桌面"
   },
   "Destination": {
     "ru": "Назначение"
@@ -930,7 +950,21 @@
     "zh-tw": "不分割"
   },
   "Documents": {
-    "id": 7102
+    "de": "Dokumente",
+    "es": "Documentos",
+    "fr": "Documents",
+    "id": 7102,
+    "it": "Documenti",
+    "ja": "書類",
+    "ko": "문서",
+    "nl": "Documenten",
+    "pl": "Dokumenty",
+    "pt-br": "Documentos",
+    "ru": "Документы",
+    "tr": "Belgeler",
+    "uk": "Документи",
+    "zh-cn": "文稿",
+    "zh-tw": "文件"
   },
   "Downloads": {
     "de": "Downloads",
@@ -939,11 +973,14 @@
     "it": "Download",
     "ja": "ダウンロード",
     "ko": "다운로드",
+    "nl": "Downloads",
     "pl": "Pobrane",
     "pt-br": "Downloads",
     "ru": "Загрузки",
-    "uk": "Завантаження",
-    "zh-cn": "下载"
+    "tr": "İndirilenler",
+    "uk": "Викачане",
+    "zh-cn": "下载",
+    "zh-tw": "下載項目"
   },
   "Edit": {
     "id": 501
@@ -1187,6 +1224,9 @@
   "File '{0}' was modified.\nDo you want to update it in the archive?": {
     "id": 3009
   },
+  "File Manager": {
+    "ru": "Файловый менеджер"
+  },
   "File Name:": {
     "id": 6303
   },
@@ -1379,6 +1419,22 @@
   "GB": {
     "ru": "ГБ"
   },
+  "Glass toolbar, sidebar and Finder-style lists": {
+    "de": "Glasoptik, Seitenleiste und Listen wie im Finder",
+    "es": "Barra translúcida, barra lateral y listas al estilo del Finder",
+    "fr": "Barre translucide, barre latérale et listes de style Finder",
+    "it": "Barra traslucida, barra laterale ed elenchi in stile Finder",
+    "ja": "ガラス調のツールバー、サイドバー、Finder 風のリスト",
+    "ko": "유리 효과 도구 막대, 사이드바 및 Finder 스타일 목록",
+    "nl": "Glazen knoppenbalk, navigatiekolom en Finder-lijsten",
+    "pl": "Szklany pasek narzędzi, panel boczny i listy jak w Finderze",
+    "pt-br": "Barra translúcida, barra lateral e listas no estilo do Finder",
+    "ru": "Стеклянная панель инструментов, боковое меню и списки в стиле Finder",
+    "tr": "Cam araç çubuğu, kenar çubuğu ve Finder tarzı listeler",
+    "uk": "Скляна панель, бічне меню та списки у стилі Finder",
+    "zh-cn": "玻璃工具栏、侧边栏和访达风格的列表",
+    "zh-tw": "玻璃工具列、側邊欄和 Finder 風格的列表"
+  },
   "Go to": {
     "de": "Gehe zu",
     "es": "Ir a",
@@ -1433,20 +1489,38 @@
     "zh-cn": "隐藏",
     "zh-tw": "隱藏"
   },
+  "Hide Sidebar": {
+    "de": "Seitenleiste ausblenden",
+    "es": "Ocultar barra lateral",
+    "fr": "Masquer la barre latérale",
+    "it": "Nascondi barra laterale",
+    "ja": "サイドバーを非表示",
+    "ko": "사이드바 가리기",
+    "nl": "Verberg navigatiekolom",
+    "pl": "Ukryj pasek boczny",
+    "pt-br": "Ocultar barra lateral",
+    "ru": "Скрыть боковую панель",
+    "tr": "Kenar çubuğunu gizle",
+    "uk": "Сховати бічну панель",
+    "zh-cn": "隐藏侧边栏",
+    "zh-tw": "隱藏側邊欄"
+  },
   "Home": {
-    "de": "Startseite",
+    "de": "Benutzerordner",
     "es": "Inicio",
-    "fr": "Accueil",
+    "fr": "Départ",
     "it": "Inizio",
     "ja": "ホーム",
     "ko": "홈",
-    "pl": "Strona główna",
+    "nl": "Thuismap",
+    "pl": "Katalog domowy",
     "pt": "Início",
     "pt-br": "Início",
-    "ru": "Главная",
-    "uk": "Головна",
-    "zh-cn": "主页",
-    "zh-tw": "首頁"
+    "ru": "Домашняя папка",
+    "tr": "Ana klasör",
+    "uk": "Домівка",
+    "zh-cn": "个人",
+    "zh-tw": "個人專屬"
   },
   "Host OS": {
     "id": 1023
@@ -1644,6 +1718,22 @@
   },
   "Local Name": {
     "id": 1060
+  },
+  "Locations": {
+    "de": "Orte",
+    "es": "Ubicaciones",
+    "fr": "Emplacements",
+    "it": "Posizioni",
+    "ja": "場所",
+    "ko": "위치",
+    "nl": "Locaties",
+    "pl": "Miejsca",
+    "pt-br": "Locais",
+    "ru": "Расположения",
+    "tr": "Konumlar",
+    "uk": "Розташування",
+    "zh-cn": "位置",
+    "zh-tw": "位置"
   },
   "Long runs repeat batches of 1,000 passes. Copy exports the most recent output.": {
     "ru": "Длительные тесты выполняются сериями по 1000 проходов. Кнопка «Копировать» копирует результат последней серии."
@@ -1968,6 +2058,9 @@
   "Parameters:": {
     "id": 4010
   },
+  "Parent folders": {
+    "ru": "Родительские папки"
+  },
   "Passes:": {
     "id": 7610
   },
@@ -2053,6 +2146,22 @@
   "Physical Size": {
     "id": 1044
   },
+  "Places": {
+    "de": "Schnellzugriff",
+    "es": "Acceso rápido",
+    "fr": "Accès rapide",
+    "it": "Accesso rapido",
+    "ja": "よく使う項目",
+    "ko": "바로가기",
+    "nl": "Snelle toegang",
+    "pl": "Szybki dostęp",
+    "pt-br": "Acesso rápido",
+    "ru": "Быстрый доступ",
+    "tr": "Hızlı erişim",
+    "uk": "Швидкий доступ",
+    "zh-cn": "快速访问",
+    "zh-tw": "快速取用"
+  },
   "Position": {
     "id": 1029
   },
@@ -2123,6 +2232,22 @@
   "Read-only": {
     "id": 1093,
     "ru": "Только чтение"
+  },
+  "Recent": {
+    "de": "Zuletzt benutzt",
+    "es": "Recientes",
+    "fr": "Récents",
+    "it": "Recenti",
+    "ja": "最近の項目",
+    "ko": "최근 항목",
+    "nl": "Recent",
+    "pl": "Ostatnie",
+    "pt-br": "Recentes",
+    "ru": "Недавние",
+    "tr": "Son kullanılanlar",
+    "uk": "Недавні",
+    "zh-cn": "最近使用",
+    "zh-tw": "最近項目"
   },
   "Reenter password:": {
     "id": 3802
@@ -2371,6 +2496,22 @@
   "Show Buttons Text": {
     "id": 753
   },
+  "Show Sidebar": {
+    "de": "Seitenleiste einblenden",
+    "es": "Mostrar barra lateral",
+    "fr": "Afficher la barre latérale",
+    "it": "Mostra barra laterale",
+    "ja": "サイドバーを表示",
+    "ko": "사이드바 보기",
+    "nl": "Toon navigatiekolom",
+    "pl": "Pokaż pasek boczny",
+    "pt-br": "Mostrar barra lateral",
+    "ru": "Показать боковую панель",
+    "tr": "Kenar çubuğunu göster",
+    "uk": "Показати бічну панель",
+    "zh-cn": "显示侧边栏",
+    "zh-tw": "顯示側邊欄"
+  },
   "Show grid lines": {
     "id": 2505,
     "ru": "Показывать разделители"
@@ -2382,7 +2523,8 @@
     "ru": "Показать в Finder"
   },
   "Show password": {
-    "id": 3803
+    "id": 3803,
+    "ru": "Показать пароль"
   },
   "Show real file icons": {
     "id": 2502,
@@ -3003,17 +3145,45 @@
   "iNode": {
     "id": 1091
   },
+  "item": {
+    "ru": "объект"
+  },
+  "items": {
+    "ru": "объектов"
+  },
+  "macOS 27 style": {
+    "de": "macOS 27-Stil",
+    "es": "Estilo macOS 27",
+    "fr": "Style macOS 27",
+    "it": "Stile macOS 27",
+    "ja": "macOS 27 スタイル",
+    "ko": "macOS 27 스타일",
+    "nl": "macOS 27-stijl",
+    "pl": "Styl macOS 27",
+    "pt-br": "Estilo macOS 27",
+    "ru": "Стиль macOS 27",
+    "tr": "macOS 27 stili",
+    "uk": "Стиль macOS 27",
+    "zh-cn": "macOS 27 风格",
+    "zh-tw": "macOS 27 風格"
+  },
   "memory usage limit set by 7-Zip": {
     "id": 7814
   },
   "ns": {
     "id": 4091
   },
+  "of": {
+    "ru": "из"
+  },
   "required memory usage size": {
     "id": 7812
   },
   "sec": {
     "id": 4090
+  },
+  "selected": {
+    "ru": "выбрано"
   },
   "with this one?": {
     "id": 3503

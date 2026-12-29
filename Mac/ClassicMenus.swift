@@ -19,20 +19,21 @@ struct FavoriteSlots: View {
     }
   }
   var body: some View {
-    Menu(tr("Favorites")) {
-      Menu(tr("Add folder to Favorites as")) {
-        ForEach(0..<10, id: \.self) { i in
-          Button("\(tr("Bookmark")) \(i)\t⌥⇧\(i)") { Self.activate(i, in: panel, assign: true) }
-        }
-      }
-      Divider()
+    Menu(tr("Favorites")) { entries }.classicMenu()
+  }
+  @ViewBuilder var entries: some View {
+    Menu(tr("Add folder to Favorites as")) {
       ForEach(0..<10, id: \.self) { i in
-        Button((paths[i] ?? "–") + "\t⌥\(i)") { Self.activate(i, in: panel) }.disabled(
-          paths[i] == nil)
+        Button("\(tr("Bookmark")) \(i)\t⌥⇧\(i)") { Self.activate(i, in: panel, assign: true) }
       }
-      Divider()
-      Button(tr("Clear favorites")) { data = Data() }
-    }.classicMenu()
+    }
+    Divider()
+    ForEach(0..<10, id: \.self) { i in
+      Button((paths[i] ?? "–") + "\t⌥\(i)") { Self.activate(i, in: panel) }.disabled(
+        paths[i] == nil)
+    }
+    Divider()
+    Button(tr("Clear favorites")) { data = Data() }
   }
 }
 
@@ -83,27 +84,28 @@ struct SelectionCommands: View {
     }
   }
   var body: some View {
-    Menu(tr("Edit")) {
-      Button(tr("Cut") + "\t⌘X") { panel.copySelection(cut: true) }.disabled(
-        panel.inside || panel.selection.isEmpty)
-      Button(tr("Copy") + "\t⌘C") { panel.copySelection(cut: false) }.disabled(
-        panel.selection.isEmpty)
-      Button(tr("Paste") + "\t⌘V") { panel.pasteSelection() }
-      Button(tr("Copy Names") + "\tCtrl+C") { panel.copyNames() }.disabled(panel.selection.isEmpty)
-      Button(tr("Copy Paths")) { panel.copyPaths() }.disabled(panel.selection.isEmpty)
-      Divider()
-      Button(tr("Select All") + "\t⇧ Num +") { Self.perform(69, flags: .shift, panel: panel) }
-      Button(tr("Deselect All") + "\t⇧ Num −") { Self.perform(78, flags: .shift, panel: panel) }
-      Button(tr("Invert Selection") + "\tNum *") { Self.perform(67, flags: [], panel: panel) }
-      Divider()
-      Button(tr("Select…") + "\tNum +") { Self.perform(69, flags: [], panel: panel) }
-      Button(tr("Deselect…") + "\tNum −") { Self.perform(78, flags: [], panel: panel) }
-      Divider()
-      Button(tr("Select by Type") + "\t⌥ Num +") { Self.perform(69, flags: .option, panel: panel) }
-      Button(tr("Deselect by Type") + "\t⌥ Num −") {
-        Self.perform(78, flags: .option, panel: panel)
-      }
-    }.classicMenu()
+    Menu(tr("Edit")) { entries }.classicMenu()
+  }
+  @ViewBuilder var entries: some View {
+    Button(tr("Cut") + "\t⌘X") { panel.copySelection(cut: true) }.disabled(
+      panel.inside || panel.selection.isEmpty)
+    Button(tr("Copy") + "\t⌘C") { panel.copySelection(cut: false) }.disabled(
+      panel.selection.isEmpty)
+    Button(tr("Paste") + "\t⌘V") { panel.pasteSelection() }
+    Button(tr("Copy Names") + "\tCtrl+C") { panel.copyNames() }.disabled(panel.selection.isEmpty)
+    Button(tr("Copy Paths")) { panel.copyPaths() }.disabled(panel.selection.isEmpty)
+    Divider()
+    Button(tr("Select All") + "\t⇧ Num +") { Self.perform(69, flags: .shift, panel: panel) }
+    Button(tr("Deselect All") + "\t⇧ Num −") { Self.perform(78, flags: .shift, panel: panel) }
+    Button(tr("Invert Selection") + "\tNum *") { Self.perform(67, flags: [], panel: panel) }
+    Divider()
+    Button(tr("Select…") + "\tNum +") { Self.perform(69, flags: [], panel: panel) }
+    Button(tr("Deselect…") + "\tNum −") { Self.perform(78, flags: [], panel: panel) }
+    Divider()
+    Button(tr("Select by Type") + "\t⌥ Num +") { Self.perform(69, flags: .option, panel: panel) }
+    Button(tr("Deselect by Type") + "\t⌥ Num −") {
+      Self.perform(78, flags: .option, panel: panel)
+    }
   }
 }
 

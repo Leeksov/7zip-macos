@@ -209,6 +209,7 @@ private final class EditorFocus {
   }
 }
 private struct EditorField: NSViewRepresentable {
+  @AppStorage("macOS27Style") private var modern = false
   let focus: EditorFocus
   @Binding var value: String
   let writable: Bool
@@ -237,7 +238,8 @@ private struct EditorField: NSViewRepresentable {
     view.isAutomaticLinkDetectionEnabled = false
     view.layoutManager?.allowsNonContiguousLayout = true
     view.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
-    view.textContainerInset = NSSize(width: 5, height: 7)
+    view.textContainerInset = modern ? NSSize(width: 16, height: 14) : NSSize(width: 5, height: 7)
+    if modern { scroll.borderType = .noBorder }
     view.isHorizontallyResizable = true
     view.textContainer?.widthTracksTextView = false
     view.textContainer?.containerSize = NSSize(
@@ -274,6 +276,7 @@ private struct EditorClose: NSViewRepresentable {
 }
 
 struct Editor: View {
+  @AppStorage("macOS27Style") private var modern = false
   let path: String
   let editable: Bool
   let onSave: () -> Void
@@ -362,28 +365,12 @@ struct Editor: View {
       }
     } catch { failure = error.localizedDescription }
   }
-  private var toolbar: some View {
+  private var classicToolbar: some View {
     HStack(spacing: 8) {
       Picker("", selection: Binding(get: { document?.encoding ?? .utf8 }, set: { load($0) })) {
         ForEach(EditorEncoding.allCases, id: \.self) { e in Text(e.rawValue).tag(e) }
       }.labelsHidden().frame(width: 142).disabled(dirty)
-      Toggle(
-        "HEX",
-        isOn: Binding(
-          get: { hex },
-          set: { enabled in
-            if enabled {
-              guard !dirty, let d = document else { return }
-              do {
-                value = try d.hex(0)
-                offset = 0
-                hex = true
-              } catch { failure = error.localizedDescription }
-            } else {
-              load(document?.encoding)
-            }
-          })
-      ).disabled(dirty)
+      Toggle("HEX", isOn: hexSelection).disabled(dirty)
       Divider()
       TextField(paginated ? tr("Find on page") : tr("Find"), text: $query).focused(
         $active, equals: .query
@@ -402,6 +389,84 @@ struct Editor: View {
           .opacity(0)
       }
   }
+  private var hexSelection: Binding<Bool> {
+    Binding(
+      get: { hex },
+      set: { enabled in
+        if enabled {
+          guard !dirty, let d = document else { return }
+          do {
+            value = try d.hex(0)
+            offset = 0
+            hex = true
+          } catch { failure = error.localizedDescription }
+        } else {
+          load(document?.encoding)
+        }
+      })
+  }
+
+  private var modernToolbar: some View {
+    HStack(spacing: 10) {
+      Picker("", selection: Binding(get: { document?.encoding ?? .utf8 }, set: { load($0) })) {
+        ForEach(EditorEncoding.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+      }.labelsHidden().frame(width: 145).disabled(dirty).accessibilityLabel(tr("Encoding"))
+      Toggle("HEX", isOn: hexSelection).toggleStyle(.button).disabled(dirty)
+      Divider().frame(height: 17)
+      HStack(spacing: 6) {
+        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+        TextField(paginated ? tr("Find on page") : tr("Find"), text: $query)
+          .textFieldStyle(.plain).focused($active, equals: .query).onSubmit { find() }
+        if !query.isEmpty {
+          Button {
+            query = ""
+          } label: {
+            Image(systemName: "xmark.circle.fill")
+          }
+          .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(tr("Clear"))
+        }
+        Toggle("Aa", isOn: $exact).toggleStyle(.button).controlSize(.small).help(tr("Match case"))
+          .accessibilityLabel(tr("Match case"))
+        Button(action: find) { Image(systemName: "chevron.down") }
+          .buttonStyle(.plain).disabled(query.isEmpty).keyboardShortcut("g")
+          .accessibilityLabel(tr("Find Next")).help(tr("Find Next"))
+      }.padding(.horizontal, 10).frame(height: 30)
+        .background(.regularMaterial, in: Capsule()).overlay(Capsule().strokeBorder(.quaternary))
+      TextField(paginated ? tr("Byte offset") : tr("Line"), text: $target)
+        .textFieldStyle(.roundedBorder).focused($active, equals: .target)
+        .onSubmit { go() }.frame(width: 110)
+      Button(action: go) { Label(tr("Go to"), systemImage: "arrow.right.to.line") }.disabled(
+        target.isEmpty)
+    }.lineLimit(1).controlSize(.regular).background {
+      Button("") { active = .query }.keyboardShortcut("f").opacity(0)
+      Button("") { active = .target }.keyboardShortcut("g", modifiers: [.command, .option]).opacity(
+        0)
+    }
+  }
+
+  private var modernEditor: some View {
+    VStack(spacing: 12) {
+      HStack(spacing: 8) {
+        EditorClose(action: close).frame(width: 14, height: 14).padding(.trailing, 4)
+        Image(systemName: hex ? "doc.binary" : "doc.plaintext").foregroundStyle(.tint)
+        Text(URL(fileURLWithPath: path).lastPathComponent)
+          .font(.headline).lineLimit(1).truncationMode(.middle)
+        if dirty {
+          Circle().fill(.tint).frame(width: 7, height: 7).accessibilityLabel(tr("Modified"))
+        }
+        Spacer()
+        Text(writable ? tr("Edit File") : tr("View File")).font(.subheadline).foregroundStyle(
+          .secondary)
+      }.padding(.horizontal, 4)
+      modernToolbar
+      EditorField(focus: focus, value: $value, writable: writable)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.quaternary))
+      footer
+    }.padding(18).font(.body).frame(width: 855, height: 550)
+      .background(.regularMaterial)
+  }
+
   private var footer: some View {
     HStack {
       if let d = document {
@@ -419,9 +484,9 @@ struct Editor: View {
       Spacer()
       if writable { Button(tr("Save"), action: save).keyboardShortcut("s").disabled(!dirty) }
       Button(tr("Close"), action: close).keyboardShortcut(.cancelAction)
-    }.padding(.horizontal, 10).frame(height: 36)
+    }.padding(.horizontal, modern ? 3 : 10).frame(height: modern ? 28 : 36)
   }
-  var body: some View {
+  private var classicEditor: some View {
     VStack(spacing: 0) {
       ZStack(alignment: .leading) {
         Text(
@@ -432,13 +497,18 @@ struct Editor: View {
         EditorClose(action: close).frame(width: 14, height: 14).padding(.leading, 12)
       }.frame(height: 30)
       Divider()
-      toolbar
+      classicToolbar
       EditorField(focus: focus, value: $value, writable: writable)
         .overlay(Rectangle().strokeBorder(.gray.opacity(0.65)).allowsHitTesting(false))
       footer
     }
     .font(.system(size: 12)).frame(width: 825, height: 530)
     .background(Color(white: mode == .dark ? 0.165 : 0.941))
+  }
+  var body: some View {
+    Group {
+      if modern { modernEditor } else { classicEditor }
+    }
     .interactiveDismissDisabled(dirty)
     .onAppear { if document == nil { load() } }
     .alert(tr("Save changes?"), isPresented: $confirm) {

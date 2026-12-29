@@ -2,7 +2,7 @@
 
 # Quick start
 
-[Install](#install) · [Verify a download](#verify-a-download) · [Finder](#use-finder) · [Editing](#edit-a-file-in-an-archive) · [Shortcuts](#keyboard-shortcuts)
+[Install](#install) · [Appearance](#appearance) · [Verify a download](#verify-a-download) · [Finder](#use-finder) · [Editing](#edit-a-file-in-an-archive) · [Shortcuts](#keyboard-shortcuts)
 
 ## Install
 
@@ -15,6 +15,14 @@ Choose one [release download](https://github.com/Leeksov/7zip-macos/releases/lat
 
 > [!NOTE]
 > The app has an ad hoc signature and has not been notarized by Apple. If macOS blocks the downloaded copy, you can [build the same source locally](build.md).
+
+## Appearance
+
+Open **Tools → Options → Settings** or press **Command + ,** and switch on **macOS 27 style**. The app previews the change immediately. Choose **Apply** to keep it or **OK** to save and close. **Cancel** restores the last applied design. The classic interface is the default.
+
+The style switch is independent of **System default**, **Light** and **Dark**. Use the sidebar button to hide or show Places when the window is wide enough. Click an ancestor in the path to open it. Press **Command + L** to edit the path. Archive settings and your selection stay in place when you switch styles.
+
+The new design uses native glass on supported systems and standard materials on older systems. It respects Reduce Transparency and Reduce Motion. [Compare the appearances](gallery.md#macos-27-style).
 
 ## Verify a download
 

@@ -2,6 +2,8 @@ import Darwin
 import SwiftUI
 
 struct Volumes: View {
+  @AppStorage("macOS27Style") private var modern = false
+  @Environment(\.accessibilityReduceTransparency) private var opaque
   let path: String
   let combine: Bool
   let done: () -> Void
@@ -20,23 +22,44 @@ struct Volumes: View {
   ]
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      Text(
-        (combine ? tr("Combine Files") : tr("Split File")) + " • " + source.lastPathComponent
-      )
-      .font(.headline).lineLimit(1).truncationMode(.middle)
+    VStack(alignment: .leading, spacing: modern ? 15 : 10) {
+      if modern {
+        HStack(spacing: 12) {
+          Image(systemName: combine ? "square.stack.3d.up.fill" : "scissors")
+            .font(.system(size: 23, weight: .medium)).foregroundStyle(Color.accentColor)
+            .frame(width: 44, height: 44)
+            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+          VStack(alignment: .leading, spacing: 4) {
+            Text(combine ? tr("Combine Files") : tr("Split File")).font(.title3.bold())
+            Text(verbatim: source.lastPathComponent).lineLimit(1).truncationMode(.middle)
+              .foregroundStyle(.secondary).help(path)
+          }
+          Spacer()
+        }
+      } else {
+        Text(
+          (combine ? tr("Combine Files") : tr("Split File")) + " • " + source.lastPathComponent
+        )
+        .font(.headline).lineLimit(1).truncationMode(.middle)
+      }
       Group {
-        Text(combine ? tr("Combine to") : tr("Split to"))
+        Text(combine ? tr("Combine to") : tr("Split to")).fontWeight(modern ? .medium : nil)
         HStack {
           TextField("", text: $directory)
-          Button("…") {
+          Button {
             let panel = NSOpenPanel()
             panel.canChooseDirectories = true
             panel.canChooseFiles = false
             panel.canCreateDirectories = true
             panel.directoryURL = URL(fileURLWithPath: directory)
             if panel.runModal() == .OK, let url = panel.url { directory = url.path }
-          }
+          } label: {
+            if modern {
+              Image(systemName: "folder").frame(width: 20).accessibilityLabel(tr("Browse"))
+            } else {
+              Text("…")
+            }
+          }.help(tr("Browse"))
         }
         if combine {
           if let preview {
@@ -52,16 +75,22 @@ struct Volumes: View {
               Text(preview.displayNames.joined(separator: "\n")).textSelection(.enabled)
             }
             .font(.callout).lineLimit(4).truncationMode(.middle)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(modern ? 12 : 0)
+            .background {
+              if modern {
+                RoundedRectangle(cornerRadius: 12).fill(.quaternary.opacity(0.5))
+              }
+            }
           } else if errorText.isEmpty {
             ProgressView().controlSize(.small)
           }
         } else {
-          Text(tr("Split to volumes, bytes"))
+          Text(tr("Split to volumes, bytes")).fontWeight(modern ? .medium : nil)
           HStack {
             TextField("10M", text: $sizes).frame(width: 158)
-            Menu("") {
+            Menu(modern ? tr("Split to") : "") {
               ForEach(presets, id: \.self) { value in Button(value) { sizes = value } }
-            }.frame(width: 30)
+            }.frame(width: modern ? 135 : 30)
           }
         }
       }.disabled(job != nil)
@@ -80,7 +109,16 @@ struct Volumes: View {
         }.keyboardShortcut(.cancelAction)
       }
     }
-    .padding(18).frame(width: 482)
+    .padding(modern ? 22 : 18).frame(width: modern ? 502 : 482)
+    .background {
+      if modern {
+        if opaque {
+          Color(nsColor: .windowBackgroundColor)
+        } else {
+          Rectangle().fill(.regularMaterial)
+        }
+      }
+    }
     .onAppear { directory = source.deletingLastPathComponent().path }
     .task(id: path) {
       guard combine else { return }
