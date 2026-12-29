@@ -35,6 +35,8 @@ jobs:
           ./Tests/Editor.sh
           ./Tests/Volumes.sh
           ./Tests/Listing.sh
+      - name: Verify live interface switching and persistence
+        run: ./Tests/Appearance.sh
       - name: Check archive members, pasteboard transfers and sidecar comments
         run: |
           ./Tests/Members.sh

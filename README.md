@@ -19,9 +19,11 @@
 **7-Zip for macOS** is an independent port of the classic [7-Zip File Manager](https://www.7-zip.org/). Browse nested archives, edit a file in place or unpack a selection directly from Finder. The app includes the 7-Zip 26.06 engine and works offline.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" width="100%" alt="7-Zip browsing a source archive with README.md selected. The toolbar provides Add, Extract, Test, Copy, Move, Delete and Info.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos27-dark.png">
+  <img src="docs/images/macos27-light.png" width="100%" alt="7-Zip browsing a source archive with README.md selected. The toolbar provides Add, Extract, Test, Copy, Move, Delete and Info.">
 </picture>
+
+The screenshots show the optional [macOS 27 style](docs/guide.md#appearance). Open **Tools → Options → Settings**, enable **macOS 27 style** and click **Apply**. The classic layout remains the default.
 
 ## Install
 
@@ -46,11 +48,11 @@
 
 Press **F9** to put a folder and an archive side by side. Select a file and press **F5** to copy it to the other panel. **Option + Up** opens the same location on both sides.
 
-[![Archive and local folder in two panels](docs/images/dual.png)](docs/gallery.md#browse)
+[![Archive and local folder in two panels](docs/images/macos27-dual.png)](docs/gallery.md#macos-27-style)
 
 | Create and encrypt | Extract and resolve conflicts |
 | :---: | :---: |
-| [![Compression options](docs/images/add.png)](docs/guide.md#create-an-encrypted-archive) | [![Extraction options](docs/images/extract.png)](docs/guide.md#extract-files) |
+| [![Compression options](docs/images/macos27-add.png)](docs/guide.md#create-an-encrypted-archive) | [![Extraction options](docs/images/macos27-extract.png)](docs/guide.md#extract-files) |
 
 Choose from **93 language catalogs**, four views and light, dark or system appearance. Press **F1** for offline help.
 

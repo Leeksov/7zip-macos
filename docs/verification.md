@@ -4,7 +4,7 @@
 
 [Test suites](#reproduce-the-checks) · [Passwords](#password-and-replacement-tests) · [Recovery](#conflicts-transfer-and-recovery) · [Benchmark](#benchmark-implementation) · [Limitations](#platform-differences)
 
-The binary in the DMG and ZIP matches the [Preview 4 application](https://github.com/Leeksov/7zip-macos/releases/tag/v26.06-mac.4). The packaging release adds a read-only disk image and updates the project documentation. [See the packaging checks](#disk-image).
+The DMG and ZIP contain the same universal application. The [appearance tests](../Tests/AppearanceTests.swift) check live switching and persistence. The listing and scrolling suites run in both the classic layout and [macOS 27 style](gallery.md#macos-27-style). [See the packaging checks](#disk-image).
 
 ## Disk image
 

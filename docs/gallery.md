@@ -14,9 +14,27 @@ The optional [macOS 27 style](guide.md#appearance) uses a glass toolbar, a colla
 | --- | --- |
 | [![macOS 27 style in light mode](images/macos27-light.png)](images/macos27-light.png) | [![macOS 27 style in dark mode](images/macos27-dark.png)](images/macos27-dark.png) |
 
+Press **F9** to browse the source archive alongside its extracted files.
+
+[![Two panels with sidebar and path controls](images/macos27-dual.png)](images/macos27-dual.png)
+
+| Create an archive | Extract files |
+| --- | --- |
+| [![Compression and encryption in dark mode](images/macos27-add.png)](images/macos27-add.png) | [![Destination and overwrite options](images/macos27-extract.png)](images/macos27-extract.png) |
+| **Text editor** | **Benchmark** |
+| [![Editing Swift source in dark mode](images/macos27-editor.png)](images/macos27-editor.png) | [![Two completed LZMA benchmark passes](images/macos27-benchmark.png)](images/macos27-benchmark.png) |
+
+Open **Tools → Options → Settings** to switch layouts. The light, dark and system color choices work with either layout.
+
 <p align="center"><a href="images/macos27-settings.png"><img alt="macOS 27 style toggle and appearance choices" width="600" src="images/macos27-settings.png"></a></p>
 
 ## Browse
+
+The remaining screenshots show the classic layout, which is selected on first launch.
+
+| Light | Dark |
+| --- | --- |
+| [![Classic light layout](images/overview-light.png)](images/overview-light.png) | [![Classic dark layout](images/overview-dark.png)](images/overview-dark.png) |
 
 Press **F9** to work in two panels. Here the left side shows a source archive and the right side shows a local folder.
 
